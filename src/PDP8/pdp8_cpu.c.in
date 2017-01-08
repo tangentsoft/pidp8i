@@ -1937,7 +1937,7 @@ return SCPE_OK;
 
 /* ------------------------------------------------------------------------------------ */
 uint32 tempLeds=0;
-void setleds(uint32 sPC, uint32 sMA, uint16 sMB, uint16 sIR, int32 sLAC, int32 sMQ, int32 sIF, int32 sDF, int32 sTT)
+void setleds(uint32 sPC, uint32 sMA, uint16 sMB, uint16 sIR, int32 sLAC, int32 sMQ, int32 sIF, int32 sDF, int32 sSC, int32 sTT)
 {
 int row,col,msk,m;
 float *p;
