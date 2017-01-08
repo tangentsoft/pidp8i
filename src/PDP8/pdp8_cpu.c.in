@@ -1990,6 +1990,7 @@ float *p;
     tempLeds |= ((int_req & INT_ION)==0?0:1)<<9;    // ION led
                             // Pause led - handled in main loop
     if (swStop==0)  tempLeds |= (1<<7);     // RUN led
+    tempLeds |= ((uint32)(sSC)&0x1f) << 2;  // Step Count 
     ledstatus[6]=tempLeds;
 
     // DF & IF in simh live in the 3 bits of octal digit #5...
