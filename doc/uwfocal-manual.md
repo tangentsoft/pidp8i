@@ -1283,30 +1283,31 @@ Here is a list of patches for adding a number of special features to UWF. They a
 
 ## <a id="error-codes"></a>Error Codes for UWF (V4E) October 1978
 
-| Code   | Meaning                                                               |
-| -----: | --------------------------------------------------------------------- |  
-| ?      | Keyboard interrupt (<kbd>CTRL/F</kbd>) or restart from location 10200 |
-| ?01.50 | Group number greater than 51                                          |
-| ?01.93 | Non-existent Line number in a `MODIFY` or `MOVE` command              |
-| ?03.10 | Non-existent line called by `GOTO`, `IF`, `NEXT`, `BREAK` or `QUIT`   |
-| ?03.30 | Illegal command                                                       |
-| ?03.47 | Non-existent line or group: `DO`, `ON`, `JUMP`, `LINK` or `PDF` call  |
-| ?04.35 | Missing or illegal terminator in a `FOR` command                      |
-| ?06.03 | Illegal use of a function or number: `ASK`, `YNCR`, or `ZERO`         |
-| ?06.41 | Too many variables (`ZERO` unnecessary ones to recover space)         |
-| ?07.44 | Operator missing or illegal use of an equal sign                      |
-| ?07.67 | Variable name begins with `F` or improper function call               |
-| ?07.76 | Double operators or an unknown function                               |
-| ?08.10 | Parentheses don't match                                               |
-| ?10.50 | Program too large (sorry, you'll have to erase some of it)            |
-| ?18.32 | `FCOM` index out of range                                             |
-| ?19.72 | Logarithm of zero                                                     |
-| ?21.57 | Square root of a negative number                                      |
-| ?22.65 | More than 10 digits in a number                                       |
-| ?25.02 | Stack overflow: reduce nested subroutines and expressions             |
-| ?27.90 | Zero divisor                                                          |
-| ?31.<7 | Non-existent program area called by `LOOK` or `LINK`                  |
-| <span style="white-space: nowrap;">&larr; or _</span> | End of input sensed, I/O switched back to the terminal 
+| Code   | Meaning                                                                        |
+| -----: | ------------------------------------------------------------------------------ |  
+| ?      | Keyboard interrupt (<kbd>CTRL/F</kbd>) or restart from location 10200          |
+| ?....? | `TRACE` feature output and value of each expression in `SET` commands          |
+| ?01.50 | Group number greater than 31                                                   |
+| ?01.93 | Non-existent line number in a `MODIFY` or `MOVE` command                       |
+| ?03.10 | Non-existent line called by `BREAK`, `GOTO`, `IF`, `NEXT`, `QUIT`, or `RETURN` |
+| ?03.30 | Illegal command                                                                |
+| ?03.47 | Non-existent line or group: `DO`, `ON`, `JUMP`, `LINK` or `PDF` call           |
+| ?04.35 | Missing or illegal terminator in a `FOR` command                               |
+| ?06.03 | Illegal use of a function or number: `ASK`, `YNCR`, or `ZERO`                  |
+| ?06.41 | Too many variables (`ZERO` unnecessary ones to recover space)                  |
+| ?07.44 | Operator missing or illegal use of an equal sign                               |
+| ?07.67 | Variable name begins with `F` or improper function call                        |
+| ?07.76 | Double operators or an unknown function                                        |
+| ?08.10 | Parentheses don't match                                                        |
+| ?10.50 | Program too large (sorry, you'll have to erase some of it)                     |
+| ?18.42 | `FCOM` index out of range: reduce program size                                 |
+| ?19.72 | Logarithm of zero                                                              |
+| ?21.57 | Square root of a negative number                                               |
+| ?22.65 | Numeric overflow: more than 10 digits in a string interpreted as a number      |
+| ?25.02 | Stack overflow: reduce nested subroutines and expressions                      |
+| ?27.90 | Zero divisor                                                                   |
+| ?31.<7 | Non-existent program area called by `LOOK` or `LINK`                           |
+| <span style="white-space: nowrap;">&larr; or \_</span> | End of input sensed, I/O switched back to the terminal |
 
 
 ## <a id="fpal"></a>`FPAL`
