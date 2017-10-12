@@ -29,4 +29,4 @@
 # authorization from those authors.
 ########################################################################
 
-__all__ = [ 'argparser', 'dirs' ]
+__all__ = [ 'argparser' ]
