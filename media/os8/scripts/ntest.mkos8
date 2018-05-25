@@ -1,0 +1,10 @@
+mount dt0 $bin/scratch.tu56
+
+boot dt0
+
+pal8 DTA0:BUILD.BN<DTA0:BUILD.PA
+copy_from DTA0:FOTP.SV $bin/my_fotp.sv /I
+copy_into $build/src/os8/v3f/BUILD.PA DTA0:BUILD.PA
+
+
+os8 DIR
