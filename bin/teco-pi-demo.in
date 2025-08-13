@@ -40,7 +40,6 @@ sys.path.insert (0, os.getcwd () + '/lib')
 
 # Other core modules we need
 from datetime import datetime
-import time
 
 # Our local modules
 from pidp8i import *
@@ -60,11 +59,11 @@ def main ():
 
   # Create the SIMH child instance and tell it where to send log output
   try:
-    s = simh (dirs.build)
+    s = Simh (dirs.build)
   except (RuntimeError) as e:
-    print("Could not start simulator: " + e.message + '!')
+    print("Could not start simulator: " + e.message + '!') # type: ignore
     exit (1)
-  s.set_logfile (os.fdopen (sys.stdout.fileno (), 'wb', 0))
+  s.set_logfile (os.fdopen (sys.stdout.fileno (), 'w', 0)) # type: ignore
 
   # Find and boot the built OS/8 bin disk
   rk = os.path.join (dirs.os8mo, 'v3d.rk05')
@@ -74,7 +73,7 @@ def main ():
   print("Booting " + rk + "...")
   reply = s.simh_cmd ("att rk0 " + rk)
   s.simh_test_result (reply, "Prompt", "main 1")
-  reply = s.simh_cmd ("boot rk0", s._os8_replies_rex)
+  reply = s.simh_cmd ("boot rk0", s.os8_replies_rex)
   s.os8_test_result (reply, "Monitor Prompt", "main 2")
 
   # Start TECO8 in the simulator under OS/8
@@ -103,13 +102,13 @@ def main ():
   # factor 8 MIPS / 59 IPS = ~136000, giving about 2.2 million seconds
   # per digit.  Multiplying that by 248 gives ~17 years.
   macro = [
-    'GZ0J\\UNQN"E 248UN \' BUH BUV HK',
-    'QN< J BUQ QN*10/3UI',
-    'QI< \+2*10+(QQ*QI)UA B L K QI*2-1UJ QA/QJUQ',
-    'QA-(QQ*QJ)-2\ 10@I// -1%I >',
-    'QQ/10UT QH+QT+48UW QW-58"E 48UW %V \' QV"N QV^T \' QWUV QQ-(QT*10)UH >',
-    'QV^T @^A/',
-    '/HKEX',
+    r'GZ0J\\UNQN"E 248UN \' BUH BUV HK',
+    r'QN< J BUQ QN*10/3UI',
+    r'QI< \+2*10+(QQ*QI)UA B L K QI*2-1UJ QA/QJUQ',
+    r'QA-(QQ*QJ)-2\ 10@I// -1%I >',
+    r'QQ/10UT QH+QT+48UW QW-58"E 48UW %V \' QV"N QV^T \' QWUV QQ-(QT*10)UH >',
+    r'QV^T @^A/',
+    r'/HKEX',
   ]
 
   # First and last lines are handled specially, so slice them off.
@@ -139,8 +138,8 @@ def main ():
       # Ask the simulator what IPS rate we ran that benchmark at.
       # It knows how to shift context appropriately.
       s.simh_send_line ('show clocks')
-      line = s.read_tail ('Execution Rate:').decode()
-      curr_ips = int (line.strip().replace(',', '').split(' ')[0])
+      line = s.read_tail ('Execution Rate:') # type: ignore
+      curr_ips = int (line.strip().replace(',', '').split(' ')[0]) # type: ignore
       pf = open ('lib/pidp8i/ips.py', 'a')
       pf.write ('current = ' + str (curr_ips) + '    # ' + \
             str (datetime.today ()) + '\n')

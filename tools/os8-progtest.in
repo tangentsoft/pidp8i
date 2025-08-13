@@ -1,4 +1,4 @@
-#!/usr/bin/env @PYCMD@
+#!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 ########################################################################
 # Perform a test run of a program under OS/8
@@ -46,20 +46,17 @@ from simh      import *
 from os8script import *
 
 # Other global Python modules
-import glob
-import subprocess
-import string
 import re
 import argparse
-import yaml
+import yaml # type: ignore
 from time import sleep
 
 
 #### GLOBALS AND CONSTANTS #############################################
 
 progmsg = True
-DEBUG = False
-VERBOSE = False
+debug_arg = False
+verbose_arg = False
 QUIET = False
 
 # Expect timeout in seconds.
@@ -67,7 +64,7 @@ QUIET = False
 _timeout = 15
 
 # Default RK05 system image to attach if no sys specified.
-_default_sys_image = "@OS8_TOOLTIME@"
+_default_sys_image = "v3d-patched.rk05"
 _default_sys_path = dirs.os8mo + _default_sys_image
 _default_att_spec = ["rk", "0", _default_sys_path]
 _default_tests_dir = os.path.join (dirs.src, "scripts/os8-progtest")
@@ -95,7 +92,7 @@ _target_dir = dirs.os8mo
 #### abort_prog ########################################################
 # Print err_string and exit with -1 return status.
 
-def abort_prog (err_str):
+def abort_prog (err_str:str):
   print("Abort: " + err_str)
   sys.exit(-1)
 
@@ -104,7 +101,7 @@ def abort_prog (err_str):
 # Return a full path based either on the --destdir option or
 # the default _pkg_obj_dir
 
-def dest_expand (args, fname, default):
+def dest_expand (args:argparse.Namespace, fname:str, default:str) -> str:
   if args.destdir: return os.path.join(args.destdir, fname)
   else: return  os.path.join(default, fname)
 
@@ -113,7 +110,7 @@ def dest_expand (args, fname, default):
 # Return a full path based either on the --srcdir option or
 # the default test .yml directory
 
-def src_expand (args, fname, default):
+def src_expand (args:argparse.Namespace, fname:str, default:str) -> str:
   if args.destdir: return os.path.join(args.srcdir, fname)
   else: return  os.path.join(default, fname)
 
@@ -124,18 +121,18 @@ def src_expand (args, fname, default):
 # Return the running os8 object handle.
 # If we can't start os8, it's a fatal error. Quit here!
 
-def start_os8(targ_path, args):
+def start_os8(targ_path:str, args:argparse.Namespace) -> OS8Script:
   try:
-    s = simh (dirs.build, True)
+    s = Simh (dirs.build, True)
   except (RuntimeError) as e:
-    print("Could not start simulator: " + e.message + '!')
+    print("Could not start simulator: " + e.message + '!') # type: ignore
     sys.exit (1)
 
-  if VERBOSE:
+  if verbose_arg:
     s.verbose = True
-    s.set_logfile (os.fdopen (sys.stdout.fileno (), 'wb', 0))
+    s.set_logfile (os.fdopen (sys.stdout.fileno (), 'w', 0)) # type: ignore
 
-  os8 = os8script (s, [], [], verbose=VERBOSE, debug=args.debug>0)
+  os8 = OS8Script (s, [], [], verbose=verbose_arg, debug=args.debug>0)
 
   # We mount our destination in scratch mode. This lets us do many
   # tests in parallel all independent, none conflicting.
@@ -149,20 +146,20 @@ def start_os8(targ_path, args):
 # Cleanup any state in os8 and any scratch files in POSIX and exit
 # with provided status.
 
-def clean_quit (os8, status, args):
+def clean_quit (os8:typing.Union[None,OS8Script], status:int, args:argparse.Namespace):
   # After all scripts are done, we remove any scratch files,
   # detach any mounted devices, and shut down simh gracefully.
 
   # Handle dry run case:
   if os8 == None: sys.exit (status)
   
-  os8.exit_command(str(status), "")
+  os8.exit_command(str(status), None)
 
 #### parse_todos #######################################################
 # Parse a series of comma separated tests.
 
-def parse_todos (line, args):
-  if line == None:
+def parse_todos (line:str, args:argparse.Namespace) -> list[str]:
+  if line == "":
     print ("No tests specified. Doing All")
     return ["all"]
   parts = line.split(",")
@@ -190,25 +187,24 @@ def main ():
 
   targ_path = dest_expand (args, args.target, _target_dir)
   if args.dry_run:
-    os8 = None
     print ("Dry run: would boot: " + targ_path)
   else:
     # Start OS/8, confirm we're booted and in OS/8 context.
     os8 = start_os8(targ_path, args)
     if not os8.booted:
-      print("Cannot run " + _test_name + ". OS/8 has not been booted.")
+      print("Cannot run. OS/8 boot failure.")
       clean_quit (os8, -1, args)
-    if os8.simh._context == "simh":
-      os8.restart_command(os8_comm, script_file)
+    if os8.simh.context == "simh":
+      os8.restart_command("", None)
 
   if args.programs == None or args.programs == []:
     print ("Nothing to test")
-    clean_quit (os8, 0, args)
-
+    clean_quit (os8, 0, args) # type: ignore
+  
   do_all = True
 
   for prog_spec in args.programs:
-    m = re.match("(\S+):(\S+)", prog_spec)
+    m = re.match(r"(\S+):(\S+)", prog_spec)
     if m == None:
       program = prog_spec
     else:
@@ -222,19 +218,19 @@ def main ():
       if args.debug > 0: print("Testing: " + program + " with script: " + test_path)
       testfile = open(test_path)
     except IOError:      
-      print ("Tesfile " + test_path + " not found.")
+      print ("Tesfile " + test_path + " not found.") # type: ignore
       continue
 
     tests = yaml.safe_load(testfile)
 
     if do_all:
-      test_list = []
+      test_list:list[str] = []
       for key in tests.keys():
         # Things in the test file that are not tests
         if key in ["config"]: continue
         test_list.append(key)
 
-    for test in test_list:
+    for test in test_list: # type: ignore
       if test not in tests:
         print (program + " test " + test + " not found.")
         continue
@@ -251,11 +247,11 @@ def main ():
       while next_state not in ("success", "fail"):
         if next_state not in states:
           print ("State machine for program " + tests["program"] + " has no state: " + next_state)
-          clean_quit(os8, -1, args)
+          clean_quit(os8, -1, args) # type: ignore
         current = states[next_state]
 
         send_str = current[0]
-        replies = []
+        replies:list[str] = []
         for item in current[1]:
           replies.append (item[0])
 
@@ -266,25 +262,24 @@ def main ():
           if args.debug > 0: print ("Sent: " + send_str)
           if "config" in tests and "slow" in tests["config"]:
             for char in send_str:
-              for i in range(0, len(send_str)):
-                sleep (.05)
-                os8.simh._child.send (send_str[i])
+              sleep (.05)
+              os8.simh.child.send (char) # type: ignore
           else:
-            os8.simh.os8_send_str(send_str)
+            os8.simh.os8_send_str(send_str) # type: ignore
         
           if args.debug == 88: replies = [".+"]
       
           try:
-            # os8.simh._child.expect(re.compile(reply_str.encode()), timeout=_timeout)
-            reply = os8.simh._child.expect(replies, timeout=_timeout)
+            # os8.simh.child.expect(re.compile(reply_str), timeout=_timeout)
+            reply = os8.simh.child.expect(replies, timeout=_timeout) # type: ignore
             if args.debug > 4:
               print ("Matched: " + replies[reply])
-              print("\tgot before: {" + os8.simh._child.before.decode() + "}")
-              print("\tgot after: {" + os8.simh._child.after.decode() + "}")
+              os8.simh.dbg_before("\tbefore:") # pyright: ignore[reportPossiblyUnboundVariable]
+              os8.simh.dbg_after("\tafter:") # pyright: ignore[reportPossiblyUnboundVariable]
           except pexpect.exceptions.TIMEOUT:
             print (program + ": Test Failed with timeout after " + str(_timeout) + " seconds.")
             print ("\tExpecting: {" + str(replies) + "}")
-            print("\tGot before: {" + os8.simh._child.before.decode() + "}")
+            os8.simh.dbg_before("\tGot before:") # pyright: ignore[reportPossiblyUnboundVariable]
             next_state = "fail"
             continue
         
@@ -295,10 +290,10 @@ def main ():
         print (program + ":" + test + " Test Passes.")
       else:
         print (program + ":" + test + " Test Fails.")
-        if args.exitfirst: clean_quit(os8, -1, args)
+        if args.exitfirst: clean_quit(os8, -1, args) # type: ignore
       # sleep(1)   # Give OS/8 a second to catch up to testing.
 
-  clean_quit(os8, 0, args)
+  clean_quit(os8, 0, args) # type: ignore
   
 if __name__ == "__main__": main()
   

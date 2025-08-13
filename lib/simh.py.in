@@ -35,15 +35,18 @@
 ########################################################################
 
 import os
-import pexpect
 import pkg_resources
 import subprocess
-import tempfile
 import time
 import re
 import sys
+import typing
+import pexpect
 
 import pidp8i
+
+if typing.TYPE_CHECKING:
+    from pexpect import spawn as Spawn
 
 #### simh #############################################################
 # Object to manage a running SIMH process programmatically with pexpect.
@@ -57,10 +60,9 @@ import pidp8i
 #######################################################################
 #  simh class
 
-class simh:
+class Simh:
   #### constants ######################################################
   # pexpect object instance, set by ctor
-  _child = None
 
   # Constant used by os8_kbd_delay, assembled in stages:
   #
@@ -99,15 +101,14 @@ class simh:
   #
   # 5. Invert to get seconds per character, that being the delay value.
   _bpc = 7 + 1 + 1 + 1                                       # [1]
-  _ips_ratio = float (pidp8i.ips.current) / pidp8i.ips.pdp8i # [2]
+  _ips_ratio = float (pidp8i.ips.current) / pidp8i.ips.pdp8i # type: ignore # [2]
   _pdp8i_safe_bps = 300                                      # [3]
-  _host_safe_cps = _pdp8i_safe_bps * _ips_ratio / _bpc       # [4]
-  _os8_kbd_delay = 1 / _host_safe_cps                        # [5]
-
+  _host_safe_cps = _pdp8i_safe_bps * _ips_ratio / _bpc       # type: ignore # [4]
+  _os8_kbd_delay:float = 1 / _host_safe_cps                        # type: ignore # [5]
 
   #### _simh_replies #################################################
   # Array of items that describe replies one might get from SIMH.
-  # Each item is a 2 element array consisting of:
+  # Each item is a 3 element tuple consisting of:
   #    [0] A help string that describes the reply.
   #        Match against this string when testing error values.
   #        This value may not be unique. When not unique
@@ -121,14 +122,20 @@ class simh:
   #        For speed and efficiency an array of compiled
   #        regular expressions, indexed to _simh_replies
   #        is created by __init__: simh_replies_rex
+  #
+  #   [2] A boolean that is ignored within simh,
+  #       but included here to enable easy use of
+  #       these replies along with the OS/8 replies.
+  #       The replies interface holds both kinds.
+  #       The context determines if we use the third element. 
   
-  _simh_replies = [
+  _simh_replies:list[tuple[str, str, bool]] = [
     # Prompts:
-    ["Prompt", "sim> $"],
+    ("Prompt", r"sim> $", False),
     # Guard against case we used the simh table when we meant the OS/8 table. 
-    ["Monitor Prompt", "\n\\.$"],
-    ["Non-existent device", "Non-existent device"],
-    ]
+    ("Monitor Prompt", r"\n\.$", False),
+    ("Non-existent device", r"Non-existent device", False),
+  ]
 
   ####_os8_replies ##################################################
   # Simiar to _simh_replies, but describing replies from OS/8
@@ -149,67 +156,69 @@ class simh:
   #        is created by __init__: os8_replies_rex
   #
   #    [2] A True/False indicator if the command returned to the
-  #        keyboard monitor, rather than continuing in the program.    
+  #        keyboard monitor, rather than continuing in the program. 
+  #        True for returned to the keyboard monitor.
+  #        False for did not return to monitor, but intead stayed running.   
 
-  _os8_replies = [
+  _os8_replies:list[tuple[str, str, bool]] = [
     # Prompts:
-    ["Monitor Prompt", "\n\\.$", True],
-    ["Command Decoder Prompt", "\n\\*$", False],
-    ["PIP Continue", "\\^$", True],                  # Newline NOT always present! 
+    ("Monitor Prompt", r"\n\.$", True),
+    ("Command Decoder Prompt", r"\n\*$", False),
+    ("PIP Continue", r"\^$", True),                  # Newline NOT always present! 
     # OS/8 Handbook 1974 page 1-43/81 Keyboard Monitor Error Messages:
-    ["Directory I/O Error", "MONITOR ERROR 2 AT \d+ \\(DIRECTORY I/O ERROR\\)", True],
-    ["I/O Error on SYS", "MONITOR ERROR 5 AT \d+ \\(I/O ERROR ON SYS\\)", True],
-    ["Directory I/O Error", "MONITOR ERROR 6 AT \d+ \\(DIRECTORY I/O ERROR\\)\r", True],
-    ["Device not available", "(\S+) NOT AVAILABLE", False],
-    ["File not found", "(\S+) NOT FOUND", False],
+    ("Directory I/O Error", r"MONITOR ERROR 2 AT \d+ \(DIRECTORY I/O ERROR\)", True),
+    ("I/O Error on SYS", r"MONITOR ERROR 5 AT \d+ \(I/O ERROR ON SYS\)", True),
+    ("Directory I/O Error", r"MONITOR ERROR 6 AT \d+ \(DIRECTORY I/O ERROR\)\r", True),
+    ("Device not available", r"(\S+) NOT AVAILABLE", False),
+    ("File not found", r"(\S+) NOT FOUND", False),
     #  OS/8 Handbook 1974 page 1-51/89 Command Decoder Error Messages
-    ["Illegal Syntax", "ILLEGAL SYNTAX", False],
-    ["File does not exist", "(\S+) DOES NOT EXIST", False],
-    #  ["(\S+) NOT FOUND", False],                                 # See above
-    ["Too many files", "TOO MANY FILES", False],
+    ("Illegal Syntax", r"ILLEGAL SYNTAX", False),
+    ("File does not exist", r"(\S+) DOES NOT EXIST", False),
+    #  ("(\S+) NOT FOUND", False),                                 # See above
+    ("Too many files", r"TOO MANY FILES", False),
     #  OS/8 Handbook 1974 page 1-75/113 CCL Error Messages
-    ["Bad Device", "BAD DEVICE", False],
-    ["Bad Extension", "BAD EXTENSION", False],
+    ("Bad Device", r"BAD DEVICE", False),
+    ("Bad Extension", r"BAD EXTENSION", False),
     #"",  OS/8 Handbook 1974 page 1-106/144 PIP Error Messages
-    ["ARE YOU SURE?", "ARE YOU SURE\\?", False],
-    ["BAD DIRECTORY ON DEVICE", "BAD DIRECTORY ON DEVICE #\s?\d+", False],
-    ["BAD SYSTEM HEAD", "BAD SYSTEM HEAD", False],
-    ["CAN'T OPEN OUTPUT FILE", "CAN'T OPEN OUTPUT FILE", False],
-    ["DEVICE NOT A DIRECTORY DEVICE", "DEVICE #\d+ NOT A DIRECTORY DEVICE", False],
-    ["DIRECTORY ERROR", "DIRECTORY ERROR", False],
-    ["ERROR DELETING FILE", "ERROR DELETING FILE", False],
-    ["ILLEGIAL BINARY INPUT, FILE", "ILLEGIAL BINARY INPUT, FILE #\d+", False],
-    ["INPUT ERROR", "INPUT ERROR, FILE #\s?\d+", False],
-    ["IO ERROR--CONTINUING", "IO ERROR IN \\(file name\\) --CONTINUING", False],
-    ["NO ROOM FOR OUTPUT FILE", "NO ROOM FOR OUTPUT FILE", False],
-    ["NO ROOM--CONTINUING", "NO ROOM IN \\(file name\\) --CONTINUING", False],
-    ["OUTPUT ERROR", "OUTPUT ERROR", False],
-    ["PREMATURE END OF FILE", "PREMATURE END OF FILE, FILE #\s?\d+", False],
-    ["ZERO SYS?", "ZERO SYS?", False],
+    ("ARE YOU SURE?", r"ARE YOU SURE\?", False),
+    ("BAD DIRECTORY ON DEVICE", r"BAD DIRECTORY ON DEVICE #\s?\d+", False),
+    ("BAD SYSTEM HEAD", r"BAD SYSTEM HEAD", False),
+    ("CAN'T OPEN OUTPUT FILE", r"CAN'T OPEN OUTPUT FILE", False),
+    ("DEVICE NOT A DIRECTORY DEVICE", r"DEVICE #\d+ NOT A DIRECTORY DEVICE", False),
+    ("DIRECTORY ERROR", r"DIRECTORY ERROR", False),
+    ("ERROR DELETING FILE", r"ERROR DELETING FILE", False),
+    ("ILLEGIAL BINARY INPUT, FILE", r"ILLEGIAL BINARY INPUT, FILE #\d+", False),
+    ("INPUT ERROR", r"INPUT ERROR, FILE #\s?\d+", False),
+    ("IO ERROR--CONTINUING", r"IO ERROR IN \(file name\) --CONTINUING", False),
+    ("NO ROOM FOR OUTPUT FILE", r"NO ROOM FOR OUTPUT FILE", False),
+    ("NO ROOM--CONTINUING", r"NO ROOM IN \(file name\) --CONTINUING", False),
+    ("OUTPUT ERROR", r"OUTPUT ERROR", False),
+    ("PREMATURE END OF FILE", r"PREMATURE END OF FILE, FILE #\s?\d+", False),
+    ("ZERO SYS?", r"ZERO SYS?", False),
     #"",  OS/8 Handbook 1974 page 2-81/244: DIRECT Error Messages
-    ["BAD INPUT DIRECTORY", "BAD INPUT DIRECTORY", False],
-    ["DEVICE DOES NOT HAVE A DIRECTORY", "DEVICE DOES NOT HAVE A DIRECTORY", False],
-    ["ERROR CLOSING FILE", "ERROR CLOSING FILE", False],
-    ["ERROR CLOSING FILE", "ERROR CLOSING FILE", False],
-    ["ERROR READING INPUT DIRECTORY", "ERROR READING INPUT DIRECTORY", False],
-    ["ILLEGAL *", "ILLEGAL \\*", False],
+    ("BAD INPUT DIRECTORY", r"BAD INPUT DIRECTORY", False),
+    ("DEVICE DOES NOT HAVE A DIRECTORY", r"DEVICE DOES NOT HAVE A DIRECTORY", False),
+    ("ERROR CLOSING FILE", r"ERROR CLOSING FILE", False),
+    ("ERROR CLOSING FILE", r"ERROR CLOSING FILE", False),
+    ("ERROR READING INPUT DIRECTORY", r"ERROR READING INPUT DIRECTORY", False),
+    ("ILLEGAL *", r"ILLEGAL \*", False),
     #"",  OS/8 Handbook 1974 page: 2-109/272: FOTP Error Messages
-    ["ERROR ON INPUT DEVICE, SKIPPING", "ERROR ON INPUT DEVICE, SKIPPING \\((\S+)\\)", False],
-    ["ERROR ON OUTPUT DEVICE, SKIPPING", "ERROR ON OUTPUT DEVICE, SKIPPING \\((\S+)\\)", False],
-    ["ERROR READING INPUT DIRECTORY", "ERROR READING INPUT DIRECTORY", False],
-    ["ERROR READING OUTPUT DIRECTORY", "ERROR READING OUTPUT DIRECTORY", False],
-    ["ILLEGAL ?", "ILLEGAL \\?", False],
-    ["NO FILES OF THE FORM", "NO FILES OF THE FORM: (\S+)", False],
-    ["NO ROOM, SKIPPING", "NO ROOM, SKIPPING \\((\S+)\\)", False],
-    ["SYSTEM ERROR-CLOSING FILE", "SYSTEM ERROR-CLOSING FILE", False],
-    ["USE PIP FOR NON-FILE STRUCTURED DEVICE", "USE PIP FOR NON-FILE STRUCTURED DEVICE", False],
-    ["LINE TOO LONG IN FILE", "LINE TOO LONG IN FILE#\d+", False],
+    ("ERROR ON INPUT DEVICE, SKIPPING", r"ERROR ON INPUT DEVICE, SKIPPING \((\S+)\)", False),
+    ("ERROR ON OUTPUT DEVICE, SKIPPING", r"ERROR ON OUTPUT DEVICE, SKIPPING \((\S+)\)", False),
+    ("ERROR READING INPUT DIRECTORY", r"ERROR READING INPUT DIRECTORY", False),
+    ("ERROR READING OUTPUT DIRECTORY", r"ERROR READING OUTPUT DIRECTORY", False),
+    ("ILLEGAL ?", r"ILLEGAL \?", False),
+    ("NO FILES OF THE FORM", r"NO FILES OF THE FORM: (\S+)", False),
+    ("NO ROOM, SKIPPING", r"NO ROOM, SKIPPING \((\S+)\)", False),
+    ("SYSTEM ERROR-CLOSING FILE", r"SYSTEM ERROR-CLOSING FILE", False),
+    ("USE PIP FOR NON-FILE STRUCTURED DEVICE", r"USE PIP FOR NON-FILE STRUCTURED DEVICE", False),
+    ("LINE TOO LONG IN FILE", r"LINE TOO LONG IN FILE#\d+", False),
     ]
   
 
   # Pattern to match a SIMH command.  The command verb ends up in
   # match().group(1), and anything after the verb in group(3).
-  _simh_comm_re = re.compile ("^\s*(\S+)(\s+(.*))?$")
+  _simh_comm_re = re.compile (r"^\s*(\S+)(\s+(.*))?$")
 
   # Significant prefixes of SIMH command verbs that transition from SIMH
   # command context back into the simulation: BOOT, CONTINUE, and GO.
@@ -228,12 +237,16 @@ class simh:
   # panel interaction or because you know you're not running on an RPi
   # in the first place.
   
-  def __init__ (self, basedir, skip_gpio = False):
+  def __init__ (self, basedir:str, skip_gpio:bool = False):
     # Start the simulator instance
     sim = 'pdp8' if skip_gpio else 'pidp8i-sim';
-    self._child = pexpect.spawn (os.path.join (basedir, 'bin', sim))
+    
+    if typing.TYPE_CHECKING:
+      self._child: Spawn[str]  # for static type checking only
+
+    self._child = pexpect.spawn (os.path.join (basedir, 'bin', sim), encoding="utf-8")    
     self._valid_pip_options = ["/A", "/B", "/I"]
-    self._os8_file_re = re.compile("(\S+):(\S+)?")
+    self._os8_file_re = re.compile(r"(\S+):(\S+)?")
     self._os8_error_match_strings = []
     self._os8_fatal_check = []
     self.verbose = False
@@ -242,25 +255,50 @@ class simh:
     self._context = "simh"
     
     # Pre-compile our os8_replies regexps.
-    self._os8_replies_rex = []
+    self._os8_replies_rex:list[typing.Pattern[str]] = []
     for item in self._os8_replies:
-      self._os8_replies_rex.append(re.compile(item[1].encode()))
+      self._os8_replies_rex.append(re.compile(item[1]))
 
     # Pre-compile our simh_replies regexps.
-    self._simh_replies_rex = []
+    self._simh_replies_rex:list[typing.Pattern[str]] = []
     for item in self._simh_replies:
-      self._simh_replies_rex.append(re.compile(item[1].encode()))
+      self._simh_replies_rex.append(re.compile(item[1]))
         
     # Turn off pexpect's default inter-send() delay.  We add our own as
     # necessary.  The conditional tracks an API change between 3 and 4.
-    pev4 = (pkg_resources.get_distribution("pexpect").parsed_version >
-            pkg_resources.parse_version("4.0"))
+    pev4 = (pkg_resources.get_distribution("pexpect").parsed_version >  pkg_resources.parse_version("4.0")) # type: ignore
     self._child.delaybeforesend = None if pev4 else 0
 
     # Wait for the simulator's startup message.
-    if not self.try_wait ('PDP-8 simulator Open SIMH V.*git commit id: [0-9a-f]', 10):
+    if not self.try_wait ('PDP-8 simulator Open SIMH V.*git commit id: [0-9a-f]', 10): # type: ignore
       raise RuntimeError ('Simulator failed to start')
 
+
+  #################### Accessors #######################################
+  
+  @property
+  def simh_replies(self) -> list[tuple[str, str, bool]]:
+    return self._simh_replies
+  
+  @property
+  def os8_replies(self) -> list[tuple[str, str, bool]]:
+    return self._os8_replies
+
+  @property     
+  def child(self) -> 'Spawn[str]': 
+      return self._child
+  
+  @property
+  def context(self) -> str:
+    return self._context
+  
+  @property
+  def simh_replies_rex (self) -> list[typing.Pattern[str]]:
+    return self._simh_replies_rex
+  
+  @property
+  def os8_replies_rex (self) -> list[typing.Pattern[str]]:
+    return self._os8_replies_rex
 
   #################### simh pexpect Abstraction layer ##################
   # Ideally these should be the public interface to pexpect
@@ -268,21 +306,21 @@ class simh:
   
   #### set_logfile #####################################################
 
-  def set_logfile (self, lf):
+  def set_logfile (self, lf:typing.TextIO):
     self._child.logfile = lf
 
 
   #### send_line #######################################################
   # Sends the given line "blind", without before or after checks
 
-  def send_line (self, line):
+  def send_line (self, line:str):
     self._child.sendline (line)
 
 
   #### read_tail #######################################################
   # Watch for a literal string, then get what follows on that line.
 
-  def read_tail (self, head, timeout = -1):
+  def read_tail (self, head:str, timeout:int = -1) -> str:
     self._child.expect_exact ([head], timeout)
     return self._child.readline ()
 
@@ -291,33 +329,51 @@ class simh:
   # Let child run without asking anything more from it, with an optional
   # timeout value.  If no value is given, lets child run indefinitely.
 
-  def spin (self, timeout = None):
+  def spin (self, timeout:typing.Union[int,None] = None): 
     self._child.expect (pexpect.EOF, timeout = timeout)
 
 
   #### child_expect ###################################################
   # Higher level accessor to _child.expect that catches the timeout.
 
-  def child_expect(self, replies, timeout=10):
+  def child_expect(self, replies:typing.Union[str,list[typing.Pattern[str]]], timeout:int=10) -> int:
     try:
-      reply = self._child.expect(replies, timeout=timeout)
+      reply = self._child.expect(replies, timeout=timeout) # type: ignore
     except pexpect.exceptions.TIMEOUT:
       print ("pexpect timeout")
-      print("\tmatch before: {" + self._child.before.decode() + "}")
+      self.dbg_before("\tmatch before:")
       return -1      
     return reply
 
+  #################### Abstract debug print routines for  pexpect ######
+  
+  def dbg_before(self, prefix:str):
+    outstr:str = prefix + " {" + typing.cast(str, self._child.before) + "}"
+    print(outstr)
+    
+  def dbg_after(self, prefix:str):
+    outstr:str = prefix + " {" + self.child_after() + "}"
+    print(outstr)
+
+  
   #### child_after #####################################################
   # Abstract accessor for the pexpect object's after contents.
   # Copes with the possibility that we timed out or hit end of file.
+  # Carefully returns only a string.
 
-  def child_after (self):
+  def child_after (self) ->str:
     obj = self._child.after
     if obj == pexpect.TIMEOUT: return "TIMEOUT"
     elif obj == pexpect.EOF: return "End Of File"
-    return self._child.after.decode()
+    return typing.cast(str, self._child.after)
       
-
+  def child_before (self) ->str:
+    obj = self._child.after
+    if obj == pexpect.TIMEOUT: return "TIMEOUT"
+    elif obj == None: return "None type"
+    elif obj == pexpect.EOF: return "End Of File"
+    else: return typing.cast(str, self._child.before)
+  
   #### try_wait ########################################################
   # A wrapper around self._child.expect which catches exceptions and
   # returns false on pexpect timeout.  If you pass a list instead of a
@@ -325,9 +381,9 @@ class simh:
   # element, so you can pass [success, failure1, failure2, etc.] to
   # check for a known-success case and one or more failure cases.
 
-  def try_wait (self, matches, timeout = -1):
+  def try_wait (self, matches:list[str], timeout:int = -1) ->bool:
     try:
-      return self._child.expect (matches, timeout = timeout) == 0
+      return self._child.expect (matches, timeout = timeout) == 0 # type: ignore
     except pexpect.exceptions.TIMEOUT:
       sys.stderr.write ("Exceeded " + str(timeout) + " sec timeout " +
           "waiting for " + str(matches) + "\n")
@@ -347,7 +403,7 @@ class simh:
   # This routine does the repetitive work of testing results returned
   # from running a command, and optionally printing status.
 
-  def test_result (self, reply, expected, results, caller, debug=False):
+  def test_result (self, reply:int, expected:str, results:typing.Union[list[list[str]],list[tuple[str, str, bool]]], caller:str, debug:bool=False) -> bool:
     # Cover case of utter failure.
     if reply == -1:
       if debug or caller != "":
@@ -355,9 +411,9 @@ class simh:
       return False
     reply_ID = results[reply][0]
     if debug:
-      print ("test_result: Got reply: " + str(reply) + " -> "  + reply_ID)
-      print("\tmatch before: {" + self._child.before.decode() + "}")
-      print("\tmatch after: {" + self.child_after() + "}")
+      print ("test_result: Got reply: " + str(reply))
+      self.dbg_before("\tmatch before:")
+      self.dbg_after("\tmatch after:")
     if reply_ID.lower() == expected.lower():
       return True
     else:
@@ -372,23 +428,23 @@ class simh:
   
   #### esc_to_simh  ######################################################
   # Unconditionally go to SIMH
-  def esc_to_simh (self, debug=False):
+  def esc_to_simh (self, debug:bool=False) -> int:
     self._child.sendcontrol ('e')
-    reply = self.child_expect (self._simh_replies_rex)  # Wait to get simh prompt
+    reply = self.child_expect (self.simh_replies_rex)  # Wait to get simh prompt
     self.simh_test_result(reply, "Prompt", "esc_to_simh")
     self._context = "simh"
     if debug:
-      print("esc_to_simh: reply: " + str(reply) + " -> " + self._simh_replies[reply][0])
-      print("\tmatch before: {" + self._child.before.decode() + "}")
-      print("\tmatch after: {" + self.child_after() + "}")
+      print("esc_to_simh: reply: " + str(reply) + " -> " + self.simh_replies[reply][0])
+      self.dbg_before("\tmatch before:")
+      self.dbg_after("\tmatch after:")
     return reply
 
 
   #### simh_test_result #################################################
   # Convenience wrapper for test_result that uses SIMH replies.
 
-  def simh_test_result (self, reply, expected, caller, debug=False):
-    return self.test_result (reply, expected, self._simh_replies, caller)
+  def simh_test_result (self, reply:int, expected:str, caller:str, debug:bool=False) -> int:
+    return self.test_result (reply, expected, self.simh_replies, caller)
 
   
   #### simh_send_line ########################################################
@@ -398,7 +454,7 @@ class simh:
   # If we issue a command that enters os8 context, set context "os8".
   # It is up to the caller to then do an expect to confirm success.
 
-  def simh_send_line (self, cmd, debug=False):
+  def simh_send_line (self, cmd:str, debug:bool=True):
     if debug: print ("Context: " + self._context)
     if self._context != "simh":
       self.esc_to_simh()
@@ -415,18 +471,18 @@ class simh:
   #    send ^e, and set the context to simh.
   # If we issue a command that enters os8 context, set context "os8".
   # Wait for a reply for error checking.
-  # replies is an optional argument that defaults to _simh_replies_rex
+  # replies is an optional argument that defaults to simh_replies_rex
   
-  def simh_cmd (self, cmd, replies=None, debug=False):
-    if replies == None: replies = self._simh_replies_rex
+  def simh_cmd (self, cmd:str, replies:list[typing.Pattern[str]]=[], debug:bool=False) -> int:
+    if replies == []: replies = self.simh_replies_rex
     self.simh_send_line (cmd, debug=debug)
     reply = self.child_expect(replies)
     if reply == -1:
       print ("simh_cmd: was sending:" + cmd)
     if debug:
-      print("\tGot reply: " + str(reply) + " -> " + self._simh_replies[reply][0])
-      print("\tmatch before: {" + self._child.before.decode() + "}")
-      print("\tmatch after: {" + self.child_after() + "}")
+      print("\tsimh_cmd: Got reply: " + str(reply))
+      self.dbg_before("\tmatch before:")
+      self.dbg_after("\tmatch after:")
     return reply
 
 
@@ -466,6 +522,8 @@ class simh:
   # We provide an interface to alter SIMH device configurations for
   # specific parameters and specific devices
   #
+  # If an unsuppored dev name is given, return empty string.
+  #
   # dev configs supported:  rx, tti, tape
   #
   # rx:     RX8E, RX28   RX8E is the simh name for RX01 support.
@@ -475,7 +533,7 @@ class simh:
   # tape:   td, dt       td is the TD8E DECtape device
   #                      dt is the TC08 DECtape device
 
-  def describe_dev_config (self, name):
+  def describe_dev_config (self, name:str) -> str:
     if name == "tape":
       lines = self.do_simh_show("dt")
       dev_status = self.parse_show_tape_dev(lines)
@@ -490,48 +548,51 @@ class simh:
     elif name == "tti":
       lines = self.do_simh_show("tti")
       return self.parse_show_tti(lines)
-    else: return None
+    else: return ""
 
       
   #### do_simh_show  ###################################################
-  # Calls show on the device name.
+  #
+  # Calls 'show' on the device name.
   # Returns array of lines from output.
   # This is focused on OS/8 devices.
+  # If an unsuppored dev name is given, return empty list.
 
-  def do_simh_show (self, name):
+  def do_simh_show (self, name:str) -> list[str]:
     supported_shows = ["dt", "td", "tti", "rx"]
-    if name not in supported_shows: return None
+    if name not in supported_shows: return []
     
     ucname = name.upper()
     self.simh_send_line("show " + name)
-    if self.child_expect(ucname + "\s+(.+)\r") == -1: return []
+    if self.child_expect(ucname + r"\s+(.+)\r") == -1: return []
     lines = self.child_after().split ("\r")
     return lines
 
 
   #### parse_show_tape_dev  ############################################
   # Returns current state of DECtape support.
-  # One of: disabled, td, dt, or None if parse fails.
+  # One of: disabled, td, dt, or empty string if parse fails.
 
-  def parse_show_tape_dev (self, lines):
-    if lines == None: return None
-    is_enabled_re = re.compile("^(TD|DT)\s+(disabled|(devno=\S+,\s(\d)\s+units))$")
+  def parse_show_tape_dev (self, lines:list[str]) -> str:
+    if lines == []: return ""
+    is_enabled_re = re.compile(r"^(TD|DT)\s+(disabled|(devno=\S+,\s(\d)\s+units))$")
     m = re.match(is_enabled_re, lines[0])
 
-    if m == None or m.group(1) == None or m.group(2) == None: return None
+    if m == None or m.group(1) == None or m.group(2) == None: return ""
     if m.group(2) == "disabled": return "disabled"
     elif m.group(1) == "TD": return "td"
     elif m.group(1) == "DT": return "dt"
-    else: return None
+    else: return ""
 
 
   #### parse_show_tape_attached  ########################################
-  # Returns an ordered list of files attached or None if disabled.
-  def parse_show_tape_attached (self, lines):
-    if lines == None: return None
-    if len(lines) < 2: return None
-    attached = {}
-    attachment_re = re.compile("^\s+(((DT|TD)(\d)(.+),\s+(not\s+attached|attached\s+to\s+(\S+)),(.+))|12b)$")
+  # Returns a dict that is an ordered list of files attached or
+  # empty dict if disabled.
+  def parse_show_tape_attached (self, lines:list[str]) -> dict[str,str]:
+    attached:dict[str,str] = {}
+    if lines == []: return attached
+    if len(lines) < 2: return attached
+    attachment_re = re.compile(r"^\s+(((DT|TD)(\d)(.+),\s+(not\s+attached|attached\s+to\s+(\S+)),(.+))|12b)$")
     for line in lines[1:]:
       m = re.match(attachment_re, line)
       if m == None or m.group(1) == None or m.group(1) == "12b": continue
@@ -542,7 +603,7 @@ class simh:
 
   #### do_print_lines ###################################################
   # Debugging aid. Prints what we parsed out of child_after.
-  def do_print_lines (self, lines):
+  def do_print_lines (self, lines:list[str]):
     for line in lines:
       print(line)
 
@@ -569,7 +630,7 @@ class simh:
   # For now, return True if the change was successful and False if not.
 
 
-  def set_tape_config (self, to_tape):
+  def set_tape_config (self, to_tape:str) ->bool:
     if to_tape == "dt": from_tape = "td"
     elif to_tape == "td": from_tape = "dt"
     else:
@@ -582,7 +643,7 @@ class simh:
     lines = self.do_simh_show(from_tape)
     from_status = self.parse_show_tape_dev(lines)
 
-    if from_status == None:
+    if from_status == "":
       print("do_tape_change: Trouble parsing \'show " + from_tape + \
           "\' output from simh. Giving up on:")
       self.do_print_lines (lines)
@@ -592,7 +653,7 @@ class simh:
       print(from_tape + " already is disabled.")
     else:
       attached_from = self.parse_show_tape_attached(lines)
-      if attached_from == None:
+      if attached_from == {}:
         print("do_tape_change: Trouble parsing \'show " + from_tape + \
             "\' output from simh. Giving up on:")
         self.do_print_lines (lines)
@@ -604,14 +665,14 @@ class simh:
             if self.verbose:
               print(det_comm + "(Had: " + attached_from[unit] + ")")
             reply = self.simh_cmd(det_comm)
-            self.simh_test_result(reply, "Prompt", "set_tape_config: " + det_com)
+            self.simh_test_result(reply, "Prompt", "set_tape_config: " + det_comm)
         reply = self.simh_cmd("set " + from_tape + " disabled")
         self.simh_test_result(reply, "Prompt", "set_tape_config disable " + from_tape)
 
     lines = self.do_simh_show(to_tape)
     to_status = self.parse_show_tape_dev(lines)
 
-    if to_status == None:
+    if to_status == "":
       print("do_tape_change: Trouble parsing \'show " + to_tape + \
           "\' output from simh. Giving up on:")
       self.do_print_lines (lines)
@@ -627,7 +688,7 @@ class simh:
     lines = self.do_simh_show(to_tape)
     to_status = self.parse_show_tape_dev(lines)
 
-    if to_status == None:
+    if to_status == "":
       print("Failed enable of " + to_tape + \
           ". Parse fail on \'show " + to_tape + "\'. Got:")
       self.do_print_lines (lines)
@@ -641,23 +702,24 @@ class simh:
 
   #### parse_show_rx_dev ###############################################
   # Show the rx device configuration.
+  # Return empty string if parse failed or no rx devices.
 
-  def parse_show_rx_dev (self, lines):
-    if lines == None: return None
-    is_enabled_re = re.compile("^\s*(RX)\s+(disabled|((RX8E|RX28),\s+devno=\S+,\s+(\d)\s+units))$")
+  def parse_show_rx_dev (self, lines:list[str]) -> str:
+    if lines == []: return ""
+    is_enabled_re = re.compile(r"^\s*(RX)\s+(disabled|((RX8E|RX28),\s+devno=\S+,\s+(\d)\s+units))$")
     m = re.match(is_enabled_re, lines[0])
-    if m == None or m.group(2) == None: return None
+    if m == None or m.group(2) == None: return ""
     if m.group(2) == "disabled": return "disabled"
     return m.group(4)
 
 
    #### parse_show_rx_attached ##########################################
-  # Returns an ordered list of files attached or None if disabled.
+  # Returns a dict containing an ordered list of files attached or empty dict if disabled.
 
-  def parse_show_rx_attached (self, lines):
-    if len(lines) < 2: return None
-    attached = {}
-    attachment_re = re.compile("^\s+(((RX)(\d)(.+),\s+(not\s+attached|attached\s+to\s+(\S+)),(.+))|autosize)$")
+  def parse_show_rx_attached (self, lines:list[str]) -> dict[str,str]:
+    attached:dict[str,str] = {}
+    if len(lines) < 2: return attached
+    attachment_re = re.compile(r"^\s+(((RX)(\d)(.+),\s+(not\s+attached|attached\s+to\s+(\S+)),(.+))|autosize)$")
     for line in lines[1:]:
       m = re.match(attachment_re, line)
       if m == None or m.group(1) == None or m.group(1) == "autosize": continue
@@ -669,7 +731,7 @@ class simh:
 
   #### set_rx_config ####################################################
   
-  def set_rx_config (self, to_rx):
+  def set_rx_config (self, to_rx:str) -> bool:
     to_rx = to_rx.lower()
     if to_rx == "rx8e": from_rx = "rx28"
     elif to_rx == "rx01":
@@ -688,7 +750,7 @@ class simh:
     lines = self.do_simh_show("rx")
 
     rx_type = self.parse_show_rx_dev (lines)
-    if rx_type == None:
+    if rx_type == "":
       print("do_rx_change: Trouble parsing \'show rx\' output from simh.  Giving up on:")
       self.do_print_lines(lines)
       return False
@@ -699,8 +761,8 @@ class simh:
       # Retry getting rx info
       lines = self.do_simh_show("rx")
       rx_type = self.parse_show_rx_dev (lines)
-      if rx_type == None:
-        print("do_rx_change after re-enable: Trouble parsing \`show rx\` output from simh. Giving up on:")
+      if rx_type == "":
+        print("do_rx_change after re-enable: Trouble parsing \'show rx\' output from simh. Giving up on:")
         self.do_print_lines(lines)
         return False
       elif rx_type == "disabled":
@@ -709,10 +771,10 @@ class simh:
 
     if rx_type.lower() == to_rx:
       print("rx device is already set to " + to_rx)
-      return None
+      return True
       
     attached_rx= self.parse_show_rx_attached(lines)
-    if attached_rx == None:
+    if attached_rx == {}:
       print("do_rx_change: Trouble parsing /'show rx\' from simh to find rx attachments. Got:")
       self.do_print_lines(lines)
     else:
@@ -731,7 +793,7 @@ class simh:
     lines = self.do_simh_show("rx")
     rx_type = self.parse_show_rx_dev (lines)
 
-    if rx_type == None:
+    if rx_type == "":
       print("Failed change of rx to " + to_rx + \
           ". Parse fail on \'show rx\'.")
       return False
@@ -743,40 +805,41 @@ class simh:
 
 
   #### get_tti ##################################################
-  # Returns an ordered list of files attached or None if disabled.
-  def parse_show_tti (self, lines):
-    if lines == None: return None
-    is_enabled_re = re.compile("^(KSR|7b)$")
-    if len(lines) < 2: return None
+  # Returns a string with an ordered list of files attached
+  # or the empty string if disabled.
+  def parse_show_tti (self, lines:list[str]) -> str:
+    if lines == []: return ""
+    is_enabled_re = re.compile(r"^(KSR|7b)$")
+    if len(lines) < 2: return ""
 
     # That second line of output contains embedded newlines.
     m = re.match(is_enabled_re, lines[1].strip())
-    if m == None or m.group(1) == None: return None
+    if m == None or m.group(1) == None: return ""
     return m.group(1)
 
 
 
   #### do_tti_change ###################################################
 
-  def set_tti_config (self, to_tti):
+  def set_tti_config (self, to_tti:str) -> bool:
     if to_tti == "KSR": from_tti = "7b"
     elif to_tti == "7b": from_tti = "KSR"
     else:
       print("Cannot set_tti_config to " + to_tti)
-      return
+      return False
     
     if self.verbose:
       print("Switch tti driver from: " + from_tti + ", to: " + to_tti)
 
     lines = self.do_simh_show("tti")
     tti_type = self.parse_show_tti (lines)
-    if tti_type == None:
+    if tti_type == "":
       print("do_tti_change: Trouble parsing \'show tti\' output from simh. Giving up on:")
       self.do_print_lines(lines)
       return False
     elif tti_type == to_tti:
       print("tti device is already set to " + to_tti)
-      return None
+      return True
 
     reply = self.simh_cmd("set tti " + to_tti)
     self.simh_test_result(reply, "Prompt", "set_tti_config setting tti " + to_tti)
@@ -785,7 +848,7 @@ class simh:
     lines = self.do_simh_show("tti")
     tti_type = self.parse_show_tti (lines)
     
-    if tti_type == None:
+    if tti_type == "":
       print("Failed change of tti to " + to_tti + \
           ". Parse fail on \'show tti\'.")
       return False
@@ -815,10 +878,10 @@ class simh:
   # "blind" to OS/8, without expecting a prompt and without a CR, as
   # when driving TECO.
 
-  def os8_send_str (self, str):
-    for i in range (0, len (str)):
+  def os8_send_str (self, send_str:str):
+    for i in range (0, len (send_str)):
       self.os8_kbd_delay ()
-      self._child.send (str[i])
+      self._child.send (send_str[i])
 
 
   #### os8_send_ctrl ###################################################
@@ -826,7 +889,7 @@ class simh:
   # given.  We precede it with the OS/8 keyboard delay, since we're
   # probably following a call to os8_send_line or os8_cmd.
 
-  def os8_send_ctrl (self, char):
+  def os8_send_ctrl (self, char:str):
     cc = char[0].lower ()
     self.os8_kbd_delay ()
     self._child.sendcontrol (cc)
@@ -838,7 +901,7 @@ class simh:
   # Core of os8_cmd.  Also used by code that needs to send text
   # "blind" to OS/8, without expecting a prompt, as when driving EDIT.
 
-  def os8_send_line (self, line):
+  def os8_send_line (self, line:str):
     self.os8_send_str (line)
     self._child.send ("\r")
 
@@ -846,7 +909,7 @@ class simh:
   #### os8_test_result ##################################################
   # Convenience wrapper for test_result that uses OS/8 replies.
 
-  def os8_test_result (self, reply, expected, caller, debug=False):
+  def os8_test_result (self, reply:int, expected:str, caller:str, debug:bool=False) -> bool:
     return self.test_result (reply, expected, self._os8_replies, caller, debug)
 
 
@@ -854,9 +917,9 @@ class simh:
   # Create an OS/8 filename: of the form XXXXXX.YY
   # From a POSIX path.
 
-  def mk_os8_name(self, dev, path):
+  def mk_os8_name(self, dev:str, path:str) ->str:
     bns = os.path.basename (path)
-    bns = re.sub("-|:|\(|\)|!", "", bns)
+    bns = re.sub(r"-|:|\(|\)|!", "", bns)
     bns = bns.upper()
     if "." not in bns:
       return dev + bns[:min(6, len(bns))]
@@ -872,8 +935,8 @@ class simh:
   # or -1 if the command could not be run.
   # replies is an optional argument which defaults to _os8_replies_rex
 
-  def os8_cmd (self, cmd, replies=None, debug=False, timeout=60):
-    if replies == None: replies = self._os8_replies_rex
+  def os8_cmd (self, cmd:str, replies:typing.Union[str,list[typing.Pattern[str]]]=[], debug:bool=False, timeout:int=60) -> int:
+    if replies == []: replies = self.os8_replies_rex
     if self._context != 'os8': 
       print("OS/8 is not running. Cannot execute: " + cmd)
       return -1
@@ -891,8 +954,8 @@ class simh:
   # If caller is not empty, it will emit an error string if the prompt wasn't seen.
   # Returns True if we are where we expect.
 
-  def os8_cfm_monitor (self, caller, debug=False):
-    reply = self.child_expect(self._os8_replies_rex)
+  def os8_cfm_monitor (self, caller:str, debug:bool=False) -> bool:
+    reply = self.child_expect(self.os8_replies_rex)
     return self.os8_test_result(reply, "Monitor Prompt", caller, debug=debug)
 
 
@@ -910,12 +973,12 @@ class simh:
   # a known state and the running program is quiescent
   # before calling this method. Otherwise pexpect may get lost.
 
-  def os8_ctrl_c (self, caller = "", debug=False):
+  def os8_ctrl_c (self, caller:str = "", debug:bool=False) -> int:
     self.os8_send_ctrl ("c")
-    reply = self.child_expect(self._os8_replies_rex)
+    reply = self.child_expect(self.os8_replies_rex)
     uparrow = self.os8_test_result(reply, "PIP Continue", "")
     if uparrow:
-      reply = self.child_expect(self._os8_replies_rex)
+      reply = self.child_expect(self.os8_replies_rex)
     return self.os8_test_result(reply, "Monitor Prompt", caller)
 
 
@@ -930,9 +993,9 @@ class simh:
   # a known state and the running program is quiescent
   # before calling this method. Otherwise pexpect may get lost.
 
-  def os8_escape (self, caller = "", debug=False):
+  def os8_escape (self, caller:str = "", debug:bool=False) -> bool:
     self.os8_send_ctrl ('[')
-    self.child_expect("\\$")
+    self.child_expect(r"\$")
     return self.os8_cfm_monitor (caller)
 
 
@@ -940,12 +1003,12 @@ class simh:
   # Abstraction on returning to OS/8 monitor from within SIMH.
   # It is common practice to "load address 7600; start" at the console.
   
-  def simh_restart_os8 (self, caller = "", debug=False):
+  def simh_restart_os8 (self, caller:str = "", debug:bool=False):
     # Note we're calling simh with os8 replies because we will
     # be switching contexts.
     # simh_cmd manages the context, and checks for success
     # by expecting a command prompt.
-    reply = self.simh_cmd ('go 7600', self._os8_replies_rex, debug=debug)
+    reply = self.simh_cmd ('go 7600', self.os8_replies_rex, debug=debug)
     # We test our reply with os8_test result because we're in OS/8 now.
     self.os8_test_result(reply, "Monitor Prompt", caller)
 
@@ -997,7 +1060,7 @@ class simh:
   #### os8_squish ########################################################
   # Wraps the OS/8 SQUISH command for a given device.
 
-  def os8_squish (self, device, caller = ""):
+  def os8_squish (self, device:str, caller:str = ""):
     reply = self.os8_cmd ("SQUISH " + device + ":")
     self.os8_test_result (reply, "ARE YOU SURE?", caller)
     reply = self.os8_cmd ("Y")
@@ -1021,8 +1084,7 @@ class simh:
   # Entry context should be inside OS/8.  Exit context is inside OS/8.
   #
 
-  def os8_pip_to (self, path, os8name, option = None, debug=False):
-    if option == None: option = ""
+  def os8_pip_to (self, path:str, os8name:str, option:typing.Union[None,str] = "", debug:bool=False):
     # If os8name is just a device, synthesize an upcased name from
     # the POSIX file basename.
     if not os.path.exists(path):
@@ -1034,6 +1096,8 @@ class simh:
     else:
         dest = os8name
 
+    if option == None: option = ""
+
     # Gross hack:
     # The command decoder prompt that comes when we continue a PTR/PTP
     # does not have a newline.  But everything else that matches on
@@ -1042,17 +1106,17 @@ class simh:
     # Remember to decrement replies on this rex list if we use
     # _os8_replies
 
-    pip_rex = [re.compile("\\*$".encode())]
-    pip_rex.extend(self._os8_replies_rex)
+    pip_rex = [re.compile(r"\*$")]
+    pip_rex.extend(self.os8_replies_rex)
     
     did_conversion = False
     if option == "" or option == "/A":
       # Convert text file to SIMH paper tape format in current dir of path.
       if self.verbose: print("Format converting " + path)
-      bdir = pidp8i.dirs.build
+      bdir = pidp8i.dirs.build # type: ignore
       # Create uniquified temp path name.
       pt   = path + "-" + str(os.getpid()) + ".pt_temp"
-      tool = os.path.join (bdir, 'bin', 'txt2ptp')
+      tool = os.path.join (bdir, 'bin', 'txt2ptp') # type: ignore
       subprocess.call (tool + ' < ' + path + ' > ' + pt, shell = True)
       did_conversion = True
     elif option not in self._valid_pip_options:
@@ -1097,7 +1161,7 @@ class simh:
     if self._os8_replies[reply - 1][2] == False:
         self.os8_send_ctrl ('[')      # Success or Non-fatal error.
         # Must exit PIP and wait for monitor prompt. Complain if we don't get it!
-        reply = self.child_expect (self._os8_replies_rex)
+        reply = self.child_expect (self.os8_replies_rex)
         self.os8_test_result (reply, "Monitor Prompt", "os8_pip_to 3")
     # detach ptr
     # self.esc_to_simh ()
@@ -1125,8 +1189,7 @@ class simh:
   #
   # Entry context should be inside OS/8.  Exit context is inside OS/8.
 
-  def os8_pip_from (self, os8name, path, option = None, debug=False):
-    if option == None: option = ""
+  def os8_pip_from (self, os8name:str, path:str, option:str = "", debug:bool=False):
     # If path is not a file, use the name portion of os8name.
     if os.path.isdir(path):
       colon = os8name.find(':')
@@ -1162,7 +1225,7 @@ class simh:
 
     self.os8_send_ctrl ('[')      # exit PIP
     # Must wait for monitor prompt. Complain if we don't get it!
-    reply = self.child_expect (self._os8_replies_rex)
+    reply = self.child_expect (self.os8_replies_rex)
     self.os8_test_result (reply, "Monitor Prompt", "os8_pip_from 2")
 
     reply = self.simh_cmd ('detach ptp', debug=debug)  # Clean flush of buffers.
@@ -1173,10 +1236,10 @@ class simh:
     if option == "" or option == "/A":
       if self.verbose: print("Format converting " + path)
       # Convert text file to SIMH paper tape format
-      bdir = pidp8i.dirs.build
+      bdir = pidp8i.dirs.build # type: ignore
       # Create uniquified temp path name.
       pf = path + "-" + str(os.getpid()) + ".pf_temp"
       os.rename(path, pf)
-      tool = os.path.join (bdir, 'bin', 'ptp2txt')
+      tool = os.path.join (bdir, 'bin', 'ptp2txt') # type: ignore
       subprocess.call (tool + ' < ' + pf + ' > ' + path, shell = True)
       os.remove(pf)

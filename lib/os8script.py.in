@@ -36,20 +36,21 @@
 # Bring in just the basics so we can bring in our local modules
 import os
 import sys
-import tempfile
-import time
 sys.path.insert (0, os.path.dirname (__file__) + '/../lib')
 sys.path.insert (0, os.getcwd () + '/lib')
 
 # Python core modules we use
 import re
 from string import Template
+import typing
+from _collections_abc import Callable
+import tempfile
 import shutil
-import subprocess
+import time
 
 # Our local modules
 from pidp8i import *
-from simh import *
+from simh import Simh
 
 # Script Language Version
 # Update this version number as the language evolves.
@@ -71,7 +72,7 @@ class InputError(Error):
   msg  -- explanation of the error
   """
 
-  def __init__(self, msg):
+  def __init__(self, msg:str):
     self.msg = msg
 
   def __str__(self):
@@ -185,16 +186,18 @@ _from_to_re_1 = re.compile (r"^(\S+)(\s+(/[AIB]))?$")
 _from_to_re_2 = re.compile (r"^(\S+)\s+(\S+)(\s+(/[AIB]))?$")
 
 # Array of regular expressions for syntax checking inside BUILD
-_build_comm_regs = {"LOAD"  : re.compile(r"^(\S+:)?\S+(.BN)?$"),
-                    "UNLOAD": re.compile(r"^\S+(,\S+)?$"),
-                    "INSERT": re.compile(r"^\S+,\S+(,\S+)?$"),
-                    "DELETE": re.compile(r"^\S+(,\S+)?$"),
-                    "SYSTEM": re.compile(r"^\S+$"),
-                    "DSK"   : re.compile(r"^(\S+:)?\S+$"),
-                    "BUILD" : re.compile(r"^(\S+(.BN)?)\s+(\S+(.BN)?)$"),
-                    "PRINT" : None,
-                    "BOOT"  : None,
-                    "end"   : None}
+_build_comm_regs:dict[str, typing.Union[None,typing.Pattern[str]]] = {
+  "LOAD"  : re.compile(r"^(\S+:)?\S+(.BN)?$"),
+  "UNLOAD": re.compile(r"^\S+(,\S+)?$"),
+  "INSERT": re.compile(r"^\S+,\S+(,\S+)?$"),
+  "DELETE": re.compile(r"^\S+(,\S+)?$"),
+  "SYSTEM": re.compile(r"^\S+$"),
+  "DSK"   : re.compile(r"^(\S+:)?\S+$"),
+  "BUILD" : re.compile(r"^(\S+(.BN)?)\s+(\S+(.BN)?)$"),
+  "PRINT" : None,
+  "BOOT"  : None,
+  "end"   : None
+  }
 
 
 # Parse two whitspace separated arguments into group(1) and group(2)
@@ -262,7 +265,7 @@ _exit_arg_re = re.compile (r"^(\s*[+-]?\s*\d+)|\s*\(\s*([+-]?\s*\d+)\s*\)\s*$")
 # Local routine to perform a save of a pre-existing file
 # because we do this in a couple places
 
-def save_if_needed(path):
+def save_if_needed(path:str):
   if os.path.isfile(path):
     save_path = path + ".save"
     print("Pre-existing " + path + " found.  Saving as " + path + ".save")
@@ -271,8 +274,8 @@ def save_if_needed(path):
       os.remove(save_path)
     os.rename(path, save_path)
   
-def version_to_array (version):
-  vers_array = []
+def version_to_array (version:str) -> list[str]:
+  vers_array:list[str] = []
   this_str = ""
 
   for c in version:
@@ -285,93 +288,94 @@ def version_to_array (version):
   return vers_array
 
 
-class os8script:
+class OS8Script:
   # Contains a simh object, other global state and methods
   # for running OS/8 scripts under simh.
   #### globals and constants ###########################################
 
   # Replies that pal8 adds.
-  _pal8_rep_adds = [
+  _pal8_rep_adds:list[tuple[str, str, bool]]= [ 
     # Prompts come from the existing _os8_replies
     # Status:
-    ["ERRORS DETECTED", "ERRORS DETECTED: ", False],
-    ["LINKS GENERATED", "LINKS GENERATED: ", False],
+    ("ERRORS DETECTED", r"ERRORS DETECTED: ", False),
+    ("LINKS GENERATED", r"LINKS GENERATED: ", False),
     # Errors:
-    ["Buffer Exceeded", r"BE\s+\S+.*\r", True],
-    ["Cref not Found", r"CF\s+\S+.*\r", False],
-    ["Device Error", r"DE\s+\S+.*\r", True],
-    ["Device Full", r"DF\r", True],
-    ["Illegal Character", r"IC\s+\S+.*\r", False],
-    ["Illegal re-Definition", r"ID\s+\S+.*\r", False],
-    ["Illegal Equals", r"IE\s+\S+.*\r", False],
-    ["Illegal Indirect", r"II\s+\S+.*\r", False],
-    ["Illegal PseudoOp", r"IP\s+\S+.*\r", False],
-    ["Illegal page Zero reference", r"IZ\s+\S+.*\r", False],
-    ["Loader not founD", r"LD\s+\S+.*\r", False],
-    ["Link Generated", r"LG\s+\S+.*\r", False],
-    ["current Page Exceeded", r"PE\s+\S+.*\r", False],
-    ["PHase Error", r"PH\s+\S+.*\r", False],
-    ["Re Definition", r"RD\s+\S+.*\r", False],
-    ["Symbol table Exceeded", r"SE\s+\S+.*\r", False],
-    ["Undefined Origin", r"UO\s+\S+.*\r", False],
-    ["Undefined Symbol", r"US\s+\S.*\r", False],
-    ["page Zero Exceeded", r"ZE\s+\S+.*\r", False],
-    ["NOT FOUND", r"\S+ NOT FOUND", False],
+    ("Buffer Exceeded", r"BE\s+\S+.*\r", True),
+    ("Cref not Found", r"CF\s+\S+.*\r", False),
+    ("Device Error", r"DE\s+\S+.*\r", True),
+    ("Device Full", r"DF\r", True),
+    ("Illegal Character", r"IC\s+\S+.*\r", False),
+    ("Illegal re-Definition", r"ID\s+\S+.*\r", False),
+    ("Illegal Equals", r"IE\s+\S+.*\r", False),
+    ("Illegal Indirect", r"II\s+\S+.*\r", False),
+    ("Illegal PseudoOp", r"IP\s+\S+.*\r", False),
+    ("Illegal page Zero reference", r"IZ\s+\S+.*\r", False),
+    ("Loader not founD", r"LD\s+\S+.*\r", False),
+    ("Link Generated", r"LG\s+\S+.*\r", False),
+    ("current Page Exceeded", r"PE\s+\S+.*\r", False),
+    ("PHase Error", r"PH\s+\S+.*\r", False),
+    ("Re Definition", r"RD\s+\S+.*\r", False),
+    ("Symbol table Exceeded", r"SE\s+\S+.*\r", False),
+    ("Undefined Origin", r"UO\s+\S+.*\r", False),
+    ("Undefined Symbol", r"US\s+\S.*\r", False),
+    ("page Zero Exceeded", r"ZE\s+\S+.*\r", False),
+    ("NOT FOUND", r"\S+ NOT FOUND", False),
   ]
   
-  _build_rep_adds = [
+  _build_rep_adds:list[tuple[str, str, bool]] = [
     # Prompts:
     # Add the BUILD prompt
     # Subtle point:  Dollar sign appears in all kinds of output
     # so we try to minimize where we look for it so as to avoid
     # confusing pexpect.
-    ["BUILD Prompt", "\n\\$$", True],
+    ("BUILD Prompt", r"\n\$$", True),
     # Status:
-    ["SYS BUILT", "SYS BUILT", False],
-    ["WRITE ZERO DIRECT?", "WRITE ZERO DIRECT\\?", False],
-    ["LOAD OS8", "LOAD OS/8: ", False],
-    ["LOAD CD", "LOAD CD: ", False],
+    ("SYS BUILT", r"SYS BUILT", False),
+    ("WRITE ZERO DIRECT?", r"WRITE ZERO DIRECT\?", False),
+    ("LOAD OS8", r"LOAD OS/8: ", False),
+    ("LOAD CD", r"LOAD CD: ", False),
     # Errors:
-    ["BAD ARG", "\\?BAD ARG", False],
-    ["BAD INPUT", "\\?BAD INPUT", False],
-    ["BAD LOAD", "\\?BAD LOAD", False],
-    ["BAD ORIGIN", "\\?BAD ORIGIN", False],
-    ["CORE", "\\?CORE", False],
-    ["DSK", "\\?DSK", False],
-    ["HANDLERS", "\\?HANDLERS", False],
-    ["I/O ERR", "I/O ERR", False],
-    ["NAME", "\\?NAME", False],
-    ["NO ROOM", "NO ROOM", False],
-    ["SYS NOT FOUND", "SYS NOT FOUND", False],
-    ["PLAT", "\\?PLAT", False],
-    ["SYNTAX", "\\?SYNTAX", False],
-    ["SYS", "\\?SYS", False],
-    ["SYS ERR", "SYS ERR", False],
-    ["File NOT FOUND", r"\S+ NOT FOUND", False]
+    ("BAD ARG", r"\?BAD ARG", False),
+    ("BAD INPUT", r"\?BAD INPUT", False),
+    ("BAD LOAD", r"\?BAD LOAD", False),
+    ("BAD ORIGIN", r"\?BAD ORIGIN", False),
+    ("CORE", r"\?CORE", False),
+    ("DSK", r"\?DSK", False),
+    ("HANDLERS", r"\?HANDLERS", False),
+    ("I/O ERR", r"I/O ERR", False),
+    ("NAME", r"\?NAME", False),
+    ("NO ROOM", r"NO ROOM", False),
+    ("SYS NOT FOUND", r"SYS NOT FOUND", False),
+    ("PLAT", r"\?PLAT", False),
+    ("SYNTAX", r"\?SYNTAX", False),
+    ("SYS", r"\?SYS", False),
+    ("SYS ERR", r"SYS ERR", False),
+    ("File NOT FOUND", r"\S+ NOT FOUND", False)
   ]
 
-  _ocomp_rep_adds = [
-    ["NOTHING OUTPUT", "NOTHING OUTPUT", False],
-    ["RELATIVE BLOCK", "RELATIVE BLOCK", False],
-    ["USER ERROR", "USER ERROR", False],
+  _ocomp_rep_adds:list[tuple[str, str, bool]] = [
+    ("NOTHING OUTPUT", "NOTHING OUTPUT", False),
+    ("RELATIVE BLOCK", "RELATIVE BLOCK", False),
+    ("USER ERROR", "USER ERROR", False),
   ]
+
 
   #### intern_replies ##############################################################
-  # Teach the os8script object about another set of replies.
+  # Teach the OS8Script object about another set of replies.
   # Return True if successful, False if the replies of that name are already in place
   # If with_os8 is True, append the simh _os8_replies array.
   
-  def intern_replies (self, name, replies, with_os8):
+  def intern_replies (self, name:str, replies:list[tuple[str,str,bool]], with_os8:bool) -> bool:
     if name in self.replies: return False
     self.replies[name] = replies
-    if with_os8: self.replies[name].extend(self.simh._os8_replies)
+    if with_os8: self.replies[name].extend(self.simh.os8_replies)
     # Create the pre-compiled regex array too.
     self.replies_rex[name] = []
     for item in self.replies[name]:
-      self.replies_rex[name].append(re.compile(item[1].encode()))
+      self.replies_rex[name].append(re.compile(item[1]))
     return True
 
-  def __init__ (self, simh, enabled_options, disabled_options, verbose=False, debug=True):
+  def __init__ (self, simh:Simh, enabled_options:list[str], disabled_options:list[str], verbose:bool=False, debug:bool=True):
     self.lang_version = LANG_VERSION
     self.verbose = verbose
     self.debug = debug
@@ -380,9 +384,9 @@ class os8script:
     self.options_disabled = disabled_options
     
     # Do we need separate stacks for enabled/disabled options?
-    self.options_stack = []
+    self.options_stack:list[str] = []
     # List of scratch files to delete when we are done with all script runs.
-    self.scratch_list = []
+    self.scratch_list:list[str] = []
     self.booted = False
     # Initial line count stack has a single element, value 0
     # In this way we get graceful operation when the API
@@ -391,14 +395,16 @@ class os8script:
 
     # Create the table of reply tables.
     # Enable access to the simh and os8 tables through this interface.
-    self.replies = {"simh": self.simh._simh_replies, "os8": self.simh._os8_replies}
-    self.replies_rex = {"simh": self.simh._simh_replies_rex, "os8": self.simh._os8_replies_rex}
+    self.replies:dict[str,list[tuple[str,str,bool]]] = {"simh": self.simh.simh_replies, "os8": self.simh.os8_replies}
+    self.replies_rex:dict[str,list[typing.Pattern[str]]] = {}
+    
+    self.intern_replies("simh", self.simh.simh_replies, False)
+    self.intern_replies("os8", self.simh.os8_replies, False)
     
     # Perform intern_replies on all known sub-commands.
     self.intern_replies("build", self._build_rep_adds, True)
     self.intern_replies("pal8", self._pal8_rep_adds, True)
     self.intern_replies("ocomp", self._ocomp_rep_adds, True)
-
 
   #### path_expand #######################################################
   # Simple minded variable substitution in a path.
@@ -406,9 +412,9 @@ class os8script:
   # the dollar sign and the first slash seen becomes a name to
   # expand with a couple local names: $home and the anchor directories
   # defined in lib/pidp8i/dirs.py.
-  # Returns None if the expansion fails.  That signals the caller to fail.
+  # Returns empty string if the expansion fails.  That signals the caller to fail.
 
-  def path_expand (self, path):
+  def path_expand (self, path:str) -> str:
     m = re.match(_expandable_re, path)
     if m == None: return path
     var = m.group(1)
@@ -419,27 +425,27 @@ class os8script:
     else:
       print("At line " + str(self.line_ct_stack[0]) + \
         ": {$" + var + "} is not a valid path expansion in " + path)
-      return None
+      return ""
     
 
   #### print_expand ######################################################
-  # Close kin to path_expand.  Takes a string that may name a path
+  # Close kin to path_expand.  Takes a template string that may name a path
   # substitution or the magic $version value and performs the appropriate
   # value substitution.
 
-  def print_expand (self,str):
-    end = str.find("$")
-    if end == -1: return str
+  def print_expand (self,template:str) -> str:
+    end = template.find("$")
+    if end == -1: return template
 
-    m = re.findall(r"\$\S+",str)
-    if m == None: return str
+    m = re.findall(r"\$\S+",template)
+    if m == []: return template
 
     outstr = ""
     start = 0
 
     for name in m:
-      end = str.index(name, start)
-      outstr += str[start:end]
+      end = template.index(name, start)
+      outstr += template[start:end]
 
       sub = getattr (dirs, name[1:], None)
       if sub == None:
@@ -459,7 +465,7 @@ class os8script:
   # Caller validates test with _version_parse_re so we only
   # need to return True or False, not error.
   
-  def version_test (self, test):
+  def version_test (self, test:str) -> bool:
     test_array = version_to_array(test)
     version_array = version_to_array(self.lang_version)
     
@@ -500,15 +506,15 @@ class os8script:
           
   #### basic_line_parse ################################################
   # Returns stripped line and any other cleanup we want.
-  # Returns None if we should just 'continue' on to the next line.
+  # Returns empty string if we should just 'continue' on to the next line.
   # Filters out comments.
   # Processes the option begin/end blocks.
   
-  def basic_line_parse (self, line, script_file):
+  def basic_line_parse (self, line:str, script_file:typing.TextIO) -> str:
     self.line_ct_stack[0] += 1
     retval = line.strip()
-    if retval == "": return None
-    elif retval[0] == "#": return None
+    if retval == "": return ""
+    elif retval[0] == "#": return ""
     # First test if we are in a begin option block
     m = re.match (_begin_en_dis_comm_re, retval)
     if m != None:
@@ -528,7 +534,7 @@ class os8script:
           print("Mal-formed version match string {" + rest + "} at line " + \
             str(self.line_ct_stack[0]) + ". Ignoring this block.")
           self.ignore_to_subcomm_end (retval, script_file, en_dis + " " + rest)
-          return None
+          return ""
         vers_match = self.version_test (rest)
         if vers_match:
           # Block is active. We push it onto the stack
@@ -542,7 +548,7 @@ class os8script:
           # Option is inactive.  Ignore all subseqent lines
           # until we get to an end command that matches our option.
           self.ignore_to_subcomm_end (retval, script_file, en_dis + " " + rest)
-        return None
+        return ""
         
       elif en_dis == "enabled":
         if rest in self.options_enabled:
@@ -557,7 +563,7 @@ class os8script:
           # until we get to an end command that matches our option.
           self.ignore_to_subcomm_end (retval, script_file, en_dis + " " + rest)
 
-        return None
+        return ""
       # only other choice is disabled because of our regex.
       else:
         if rest not in self.options_disabled:
@@ -572,7 +578,7 @@ class os8script:
           # Block is inactive.  Ignore all subseqent lines
           # until we get to an end command that matches our option.
           self.ignore_to_subcomm_end (retval, script_file, en_dis + " " + rest)
-        return None
+        return ""
   
     m = re.match(_end_en_dis_comm_re, retval)
     if m != None:
@@ -582,30 +588,30 @@ class os8script:
       if (rest == None or rest == ""):
         print("Warning! option end statement at line " + \
           str(self.line_ct_stack[0]) + " encountered with no argument.")
-        return None
+        return ""
       if len(self.options_stack) == 0:
         print("Warning! option end statement at line " + \
           str(self.line_ct_stack[0]) + \
           " found with no matching begin for option: " + rest)
-        return None
+        return ""
       if rest != self.options_stack[0]:
         print("Warning! Mismatched option begin/end group at line " + \
           str(self.line_ct_stack[0]) + ". Currently inside option: " + \
           self.options_stack[0] + " not " + rest)
-        return None
+        return ""
       else:
         if self.debug: print("Popping " + self.options_stack[0])
         self.options_stack.pop(0)
         if self.debug:
           print("new options_stack: " + str(self.options_stack))
-        return None
+        return ""
   
     return retval
   
   
   #### ignore_to_subcomm_end ###########################################
   
-  def ignore_to_subcomm_end (self, old_line, script_file, end_str):
+  def ignore_to_subcomm_end (self, old_line:str, script_file:typing.TextIO, end_str:str):
     if self.debug: print("ignore to: " + end_str)
     for line in script_file:
       self.line_ct_stack[0] += 1
@@ -625,9 +631,9 @@ class os8script:
   #### include_command #################################################
   # Call run_script_file recursively on the file path provided.
   
-  def include_command (self, line, script_file):
+  def include_command (self, line:str, script_file:typing.TextIO) -> str:
     path = self.path_expand(line)
-    if path == None:
+    if path == "":
       print("Ignoring: \n\tinclude " + line)
       return "fail"
 
@@ -646,7 +652,7 @@ class os8script:
   # The end of the key is the end of the line or the first whitespace
   # character.
   
-  def enable_option_command (self, line, script_file):
+  def enable_option_command (self, line:str, script_file:typing.TextIO) -> str:
     if line == "":
       print("Empty option to enable at line: " + \
         str(self.line_ct_stack[0]) + ".")
@@ -679,7 +685,7 @@ class os8script:
   # The end of the key is the end of the line or the first whitespace
   # character.
  
-  def disable_option_command (self, line, script_file):
+  def disable_option_command (self, line:str, script_file:typing.TextIO) -> str:
     if line == "":
       print("Empty option to disable at line: " + \
         str(self.line_ct_stack[0]) + ".")
@@ -711,7 +717,7 @@ class os8script:
   # Second arg is the setting.
   # This enables adding option setting inside a script file.
   
-  def configure_command (self, line, script_file):
+  def configure_command (self, line:str, script_file:typing.TextIO) -> str:
     m = re.match(_two_args_re, line)
     if m == None or m.group(1) == None or m.group(2) == None: 
       print("Could not parse configure command arguments at line " + \
@@ -739,7 +745,7 @@ class os8script:
   #### cpto_command ###########################################
   # Calls os8_pip_to with the command line arguments.
   
-  def cpto_command (self, line, script_file):
+  def cpto_command (self, line:str, script_file:typing.TextIO) -> str:
     if not self.booted:
       print("Cannot run cpto command at line " + \
         str(self.line_ct_stack[0]) + ". OS/8 has not been booted.")
@@ -750,7 +756,7 @@ class os8script:
     if m != None:
       # Yes.  Expand Source first.
       path = self.path_expand(m.group(1))
-      if path == None:
+      if path == "":
         print("Ignoring: \n\tcpto " + line)
         return "fail"
       self.simh.os8_pip_to (path, "DSK:", m.group(2))
@@ -762,17 +768,19 @@ class os8script:
           str(self.line_ct_stack[0]) + ".")
         return "fail"
       path = self.path_expand(m.group(1))
-      if path == None:
+      if path == "":
         print("Ignoring: \n\tcpto " + line)
         return "fail"
-      self.simh.os8_pip_to (path, m.group(2), m.group(4), self.debug)
+      option = m.group(4)
+      if option == None: option = ""
+      self.simh.os8_pip_to (path, m.group(2), option, self.debug)
     return "success"
 
 
   #### cpfrom_command #########################################
   # Calls os8_pip_from with the command line arguments.
   
-  def cpfrom_command (self, line, script_file):
+  def cpfrom_command (self, line:str, script_file:typing.TextIO) -> str:
     if not self.booted:
       print("Cannot run cpfrom command at line " + \
         str(self.line_ct_stack[0]) + ". OS/8 has not been booted.")
@@ -784,7 +792,7 @@ class os8script:
       return "fail"
   
     path = self.path_expand(m.group(2))
-    if path == None:
+    if path == "":
       print("Ignoring: \n\tcpfrom " + line)
       return "fail"
     self.simh.os8_pip_from (m.group(1), path, m.group(4))
@@ -794,7 +802,7 @@ class os8script:
   #### copy_command ###############################################
   # Simple script interface to create a copy of a file.
 
-  def copy_command (self, line, script_file):
+  def copy_command (self, line:str, script_file:typing.TextIO) -> str:
     m = re.match(_two_args_re, line)
     if m == None or m.group(1) == None or m.group(2) == None: 
       print("Could not copy command: " + line)
@@ -802,7 +810,7 @@ class os8script:
     from_path = self.path_expand(m.group(1))      
     to_path = self.path_expand(m.group(2))
 
-    if from_path == None or to_path == None:
+    if from_path == "" or to_path == "":
       print("Ignoring: \n\t copy " + line)
       return "fail"
 
@@ -828,8 +836,11 @@ class os8script:
 
   #### resume_command #############################################
   # Call the os8_resume in simh to resume OS/8.
+  # 
+  # Although all commands are called with the script_file from the main loop,
+  # we don't use it.
 
-  def resume_command (self, line, script_file):
+  def resume_command (self, line:str, script_file:typing.Union[None, typing.TextIO]) -> str:
     if not self.booted:
       print("Cannot run resume command at line " + \
         str(self.line_ct_stack[0]) + ". OS/8 has not been booted.")
@@ -845,7 +856,7 @@ class os8script:
   #### restart_command #############################################
   # Call the os8_restart in simh to resume OS/8.
 
-  def restart_command (self, line, script_file):
+  def restart_command (self, line:str, script_file:typing.Union[None,typing.TextIO]) -> str:
     if not self.booted:
       print("Cannot run restart command at line " + \
         str(self.line_ct_stack[0]) + ". OS/8 has not been booted.")
@@ -861,13 +872,13 @@ class os8script:
   #### patch_command ##############################################
   # Read the named patch file and perform its actions.
 
-  def patch_command (self, line, script_file):
+  def patch_command (self, line:str, script_file:typing.TextIO) -> str:
     if not self.booted:
       print("Cannot run patch command at line " + \
         str(self.line_ct_stack[0]) + ". OS/8 has not been booted.")
       return "die"
     path = self.path_expand(line)
-    if path == None:
+    if path == "":
       print("Ignoring: \n\t" + "patch " + line)
       return "fail"
     if not os.path.isfile(path):
@@ -885,9 +896,12 @@ class os8script:
   #    Detach all devices from running image.
   #    Quit SIMH.
   #    Parse an exit status value from line. Default to 0.
-  #    Call POSIX exit to exit the running program,
+  #    Call POSIX exit to exit the running program.
+  #
+  # Although all commands are called with the script_file from the main loop,
+  # we don't use it.
   
-  def exit_command (self, line, script_file):
+  def exit_command (self, line:str, script_file:typing.Union[None,typing.TextIO]):
     m = re.match (_exit_arg_re, line)
     if m != None:
       if m.group(1) != None:
@@ -901,12 +915,11 @@ class os8script:
       os.remove(filename)
 
     self.simh.simh_cmd ("detach all")
-    self.simh._child.sendline("quit")
+    self.simh.child.sendline("quit")
 
     if self.verbose:
-      print("Calling sys.exit (" +  str(status) + ") at line: " + \
-            str(self.line_ct_stack[0]) + ".")
-    sys.exit(status)
+      print("Calling sys.exit (" +  str(status) + ") at line: " + str(self.line_ct_stack[0]) + ".") # type: ignore
+    sys.exit(status) # type: ignore
 
 
   #### print_command ###############################################
@@ -914,7 +927,7 @@ class os8script:
   # If verbose is set, say what line in the script containing
   # the print command.
 
-  def print_command (self, line, script_file):
+  def print_command (self, line:str, script_file:typing.TextIO) -> str:
     if self.verbose:
       print("Line: " + str(self.line_ct_stack[0]) + ": " + line)
     else:
@@ -925,7 +938,7 @@ class os8script:
   #### _command ###########################################
   # 
 
-  def _command (self, line, script_file):
+  def _command (self, line:str, script_file:typing.TextIO) -> str:
     return "success"
 
 
@@ -966,7 +979,7 @@ class os8script:
   #
   # Commands return, "success", "fail", or "die".
 
-  def run_script_file (self, script_path):
+  def run_script_file (self, script_path:str) -> str:
     try:
       script_file = open(script_path, "r")
     except IOError:
@@ -974,29 +987,31 @@ class os8script:
       return "fail"
     return self.run_script_handle(script_file, script_path)
     
-  def run_script_handle (self, script_file, script_path):
+  def run_script_handle (self, script_file:typing.TextIO, script_path:str) ->str:
   # Strings, regexps, and command arrays used by run_system
-    commands = {"mount": self.mount_command,
-                "boot": self.boot_command,
-                "os8": self.os8_command,
-                "ocomp": self.ocomp_command,
-                "pal8": self.pal8_command,
-                "include": self.include_command,
-                "begin": self.begin_command,
-                "end": self.end_command,
-                "exit": self.exit_command,
-                "print": self.print_command,
-                "umount": self.umount_command,
-                "simh": self.simh_command,
-                "configure": self.configure_command,
-                "enable": self.enable_option_command,
-                "disable": self.disable_option_command,
-                "cpto": self.cpto_command,
-                "cpfrom": self.cpfrom_command,
-                "copy": self.copy_command,
-                "resume": self.resume_command,
-                "restart": self.restart_command,
-                "patch": self.patch_command}
+    commands:dict[str,Callable[[str, typing.TextIO],str]] = {
+      "mount": self.mount_command,
+      "boot": self.boot_command,
+      "os8": self.os8_command,
+      "ocomp": self.ocomp_command,
+      "pal8": self.pal8_command,
+      "include": self.include_command,
+      "begin": self.begin_command,
+      "end": self.end_command,
+      "exit": self.exit_command,
+      "print": self.print_command,
+      "umount": self.umount_command,
+      "simh": self.simh_command,
+      "configure": self.configure_command,
+      "enable": self.enable_option_command,
+      "disable": self.disable_option_command,
+      "cpto": self.cpto_command,
+      "cpfrom": self.cpfrom_command,
+      "copy": self.copy_command,
+      "resume": self.resume_command,
+      "restart": self.restart_command,
+      "patch": self.patch_command
+      }
   
     # Every time we start a new script
     # We append a new line number count of 0
@@ -1007,7 +1022,7 @@ class os8script:
   
     for line in script_file:
       line = self.basic_line_parse (line, script_file)
-      if line == None: continue
+      if line == "": continue
       
       m = re.match(_comm_re, line)
       if m == None:
@@ -1044,7 +1059,7 @@ class os8script:
 
   #### end_command #####################################################
   
-  def end_command (self, line, script_file):
+  def end_command (self, line:str, script_file:typing.TextIO) -> str:
     print("Unexpectedly encountered end command at line " + \
       str(self.line_ct_stack[0]) + ": " + line)
     return "fail"
@@ -1052,10 +1067,10 @@ class os8script:
   
   #### parse_odt #######################################################
   
-  def parse_odt (self, line):
+  def parse_odt (self, line:str) -> str:
     if self.debug: print(line)
     
-    if line == "\\c": return "break"
+    if line == r"\c": return "break"
     match = _odt_parse.match(line)
     if match == None:
       print("Aborting because of bad ODT line: " + line)
@@ -1070,7 +1085,7 @@ class os8script:
       print("Loc: " + loc + ", old_val: " + old_val + ", new_val: " + \
           new_val)
     self.simh.os8_send_str (loc + "/")
-    self.simh._child.expect(expect_val_str)
+    self.simh.child.expect(expect_val_str)
   
     if old_val.isdigit():          # We need to check old value
       found_val = self.simh.child_after().strip()
@@ -1087,14 +1102,14 @@ class os8script:
 
   #### futil_exit ########################################################
   
-  def futil_exit (self, line):
+  def futil_exit (self, line:str) -> str:
     self.simh.os8_send_line(line)
     return "break"
 
 
   #### futil_file ########################################################
   
-  def futil_file (self, line):
+  def futil_file (self, line:str) -> str:
     # Redundant re-parse of line but nobody else wants args right now.
     match = _com_split_parse.match(line)
     if match == None:
@@ -1104,7 +1119,7 @@ class os8script:
     fname = match.group(2)
     expect_futil_file_str = "\n" + fname + r"\s+(?!" + fname  + r")?(\S+)(.*)$"
     self.simh.os8_send_line (line)
-    self.simh._child.expect(expect_futil_file_str)
+    self.simh.child.expect(expect_futil_file_str)
     result = self.simh.child_after().strip()
     match = _com_split_parse.match(result)
     if match == None:
@@ -1131,7 +1146,7 @@ class os8script:
   #
   # When we encounter the EXIT command, we return success.
   
-  def parse_futil (self, line):
+  def parse_futil (self, line:str) -> str:
     futil_specials = {
       "EXIT": self.futil_exit,
       "FILE": self.futil_file
@@ -1146,7 +1161,7 @@ class os8script:
         print("Ignoring failed FUTIL command parse of: " + line)
         return "cont"
       fcom = match.group(1)
-      rest = match.group(2)
+      # rest = match.group(2)
   
       if fcom not in futil_specials:
         # Blind faith and no error checking.
@@ -1158,7 +1173,7 @@ class os8script:
 
   #### run_patch_file ##################################################
   
-  def run_patch_file (self, pathname, line, script_file):
+  def run_patch_file (self, pathname:str, line:str, script_file:typing.TextIO) -> str:
     sys.stdout.write ("Applying patch " + os.path.basename (pathname) + "...")
     sys.stdout.flush ()
 
@@ -1182,13 +1197,11 @@ class os8script:
     allowed_commands = ["ODT", "R", "GET", "GE",  "SAVE", "SA"]
     
     inside_a_command = False
-    the_command = ""
-    the_command_parser = None
     
     # Any os8-run command may be called after a simh command that left us
     # in simh context. Check to see if we need to restart OS/8.
     # We resume OS/8. It should be non-disruptive and work well.
-    if self.simh._context == "simh":
+    if self.simh.context == "simh":
       self.resume_command(line, script_file)
 
     for line in patch_file:
@@ -1196,7 +1209,7 @@ class os8script:
       if line == "": continue
       elif line[0] == '#': continue     # Ignore Comments
       elif inside_a_command:
-        retval = the_command_parser (line)
+        retval = the_command_parser (line) # type: ignore
         if retval == "break":
           inside_a_command = False
           self.simh.os8_ctrl_c (caller="run_patch_file")
@@ -1222,7 +1235,6 @@ class os8script:
             print ("Not allowed to run " + rest + " in a patch file.  Aborting.")
             return "fail"
           com = rest     # Now fall through an set the_command
-        the_command = com
         
         # Noisy debug output. Our line.
         if self.verbose and self.debug: print(line)
@@ -1256,7 +1268,7 @@ class os8script:
   # keys of the given skips dict and the flag value for that key is set.
   # See skips definition in make_patch, which calls this.
   
-  def skip_patch (fn, skips):
+  def skip_patch (self, fn:str, skips:dict[str,str]) -> bool:
       for p in skips:
           if re.search (p, fn) and skips[p]: return True
       return False
@@ -1269,7 +1281,7 @@ class os8script:
   # doing so puts us in the simh context that persists until we
   # issue a boot or go command.
   
-  def simh_command (self, line, script_file):
+  def simh_command (self, line:str, script_file:typing.TextIO) -> str:
     print("simh command is disabled. Line " + \
       str(self.line_ct_stack[0]) + " ignored.")
     return "fail"
@@ -1280,7 +1292,11 @@ class os8script:
 
 
   #### umount_command ##################################################
-  def umount_command (self, line, script_file):
+  #
+  # Although all commands are called with the script_file from the main loop,
+  # we don't use it.
+  
+  def umount_command (self, line:str, script_file:typing.Union[None,typing.TextIO]) -> str:
     detach_comm = "det " + line
     if self.verbose: print("line: " + \
         str(self.line_ct_stack[0]) + ": " + detach_comm)
@@ -1296,12 +1312,14 @@ class os8script:
   # and an extension which we use.
   # After copying the source image, the file is closed and the name
   # of the scratch file is returned.
-  def make_scratch (self, base_imagename, extension):
+  # If no scratch file is created return the empty string.
+  
+  def make_scratch (self, base_imagename:str, extension:str) -> str:
     try:
       src_image = open(base_imagename+extension, "rb")
     except IOError:
       print("Open of imagefile " + base_imagename + extension + " failed.")
-      return None
+      return ""
       
     dest_image = tempfile.NamedTemporaryFile(mode='w+b', \
                                              prefix=base_imagename+'-temp-', \
@@ -1315,11 +1333,11 @@ class os8script:
     except shutil.Error as e:
       print("Copy of imagefile " + base_imagename + extension + \
         " to scratch failed with error: " + str(e))
-      return None
+      return ""
     except IOError as e:
       print("Copy of imagefile " + base_imagename + extension + \
           ", failed with IOError: " + str(e))
-      return None
+      return ""
     src_image.close()
     dest_image.close()
     self.scratch_list.append(destname)
@@ -1351,8 +1369,11 @@ class os8script:
   #
   # If the mount command fails for any reason, we presume
   # it is a fatal error and abort the script.
+  #
+  # Although all commands are called with the script_file from the main loop,
+  # we don't use it.
   
-  def mount_command (self, line, script_file):
+  def mount_command (self, line:str, script_file:typing.Union[None,typing.TextIO]) -> str:
     m = re.match(_mount_re, line)
     if m == None:
       print("At line " + str(self.line_ct_stack[0]) + \
@@ -1368,7 +1389,7 @@ class os8script:
       return "die"
     ro_arg = ""
     imagename = self.path_expand(parts[0])
-    if imagename == None: return "die"
+    if imagename == "": return "die"
     
     dot = imagename.rindex(".")
     base_imagename = imagename[:dot]
@@ -1386,7 +1407,7 @@ class os8script:
             return "die"
       if "scratch" in parts[1:]:
         copy_imagename = self.make_scratch(base_imagename, extension)
-        if copy_imagename == None: return "die"
+        if copy_imagename == "": return "die"
         imagename = copy_imagename
         
       if "readonly" in parts[1:] or "ro" in parts[1:]:
@@ -1413,7 +1434,7 @@ class os8script:
       print("At line " + str(self.line_ct_stack[0]) + \
           ": Unrecognized simh dev: " + simh_dev)
       return "die"
-    os8dev = _os8_from_simh_dev[simh_dev]
+    # os8dev = _os8_from_simh_dev[simh_dev]
   
     attach_comm = "att " + ro_arg + simh_dev + unit + " " + imagename
   
@@ -1430,13 +1451,16 @@ class os8script:
   # Check to see if the device to be booted has something attached.
   # If not die.
   # If so, boot it, and set our booted state to True.
+  #
+  # Although all commands are called with the script_file from the main loop,
+  # we don't use it.
   
-  def boot_command (self, line, script_file):
+  def boot_command (self, line:str, script_file:typing.Union[None,typing.TextIO]) -> str:
     # First confirm something is attached to boot from.
     ucname = line.upper()
     boot_replies = [ucname + r"\s+(.+)\r", "Non-existent device"]
     self.simh.simh_send_line("show " + line)
-    retval = self.simh._child.expect(boot_replies)
+    retval = self.simh.child.expect(boot_replies) # type: ignore
     if retval == 1:
       print("Attempt to boot non-existent device: " + line)
       return "die"
@@ -1456,7 +1480,7 @@ class os8script:
     boot_comm = "boot " + line
     if self.verbose:
       print("Line " + str(self.line_ct_stack[0]) + ": " + boot_comm)
-    reply = self.simh.simh_cmd(boot_comm, self.simh._os8_replies_rex)
+    reply = self.simh.simh_cmd(boot_comm, self.simh.os8_replies_rex)
     # We're in OS/8 now use that tester.
     self.simh.os8_test_result (reply, "Monitor Prompt", "boot_command")
     self.booted = True
@@ -1470,8 +1494,11 @@ class os8script:
   # Return -1 if we are not booted and the command needs to die.
   # otherwise return the reply to the command.
   # We generically support reporting out if transcript is enabled.
+  # Although all commands are called with the script_file from the main loop,
+  # we only call restart_command which doesn't use it.
 
-  def check_and_run (self, caller, os8_comm, script_file, replies=None):
+  def check_and_run (self, caller:str, os8_comm:str, \
+    script_file:typing.Union[None, typing.TextIO], replies:list[typing.Pattern[str]]=[]) -> int:
     if not self.booted:
       print("Cannot run " + caller  + " command at line " + \
         str(self.line_ct_stack[0]) + ". OS/8 has not been booted.")
@@ -1483,18 +1510,26 @@ class os8script:
     # Any os8-run command may be called after a simh command that left us
     # in simh context. Check to see if we need to restart OS/8.
     # We could resume, but restart is safer.
-    if self.simh._context == "simh":
+    if self.simh.context == "simh":
       self.restart_command(os8_comm, script_file)
 
-    reply = self.simh.os8_cmd (os8_comm, replies, debug=self.debug)
+    reply = self.simh.os8_cmd (os8_comm, replies, debug=self.debug) # pyright: ignore[reportArgumentType]
     if "transcript" in self.options_enabled:
-      print (self.simh._child.before.decode().strip())
+        outstr = self.simh.child_before()
+        print (outstr.strip())
     return reply
   
   
   #### os8_command #####################################################
+  #
+  # Note there is a particular path through this command where
+  # the script file gets ignored:
+  # os8_command -> check_and_run -> restart_command
+  # So we allow "None" as an argument through here so that these
+  # three commands can continue to be 3 argument commands dispatched
+  # through the main command loop.
   
-  def os8_command (self, line, script_file):
+  def os8_command (self, line:str, script_file:typing.Union[None, typing.TextIO]) -> str:
     reply = self.check_and_run("os8", line, script_file)
     if reply == -1: return "die"
 
@@ -1504,7 +1539,6 @@ class os8script:
     mon = self.simh.os8_test_result (reply, "Monitor Prompt", "")
     if mon: return "success"
     cd  = self.simh.os8_test_result (reply, "Command Decoder Prompt", "")
-    retval = "fail"
     if cd:
       # OS/8 command returned to command decoder.  We escape.
       mon = self.simh.os8_escape ("")
@@ -1518,7 +1552,7 @@ class os8script:
     print ("\t" + self.simh.child_after().strip())
     # If this was not a fatal error, we need to ^C to get back to Monitor.
     # But sometimes OS/8 is not yet ready for ^C, so we wait half a second.
-    if self.simh._os8_replies[reply][2] == False:
+    if self.simh.os8_replies[reply][2] == False:
       time.sleep (.5)
       print ("Sending ^C to return to monitor.")
       escape = self.simh.os8_ctrl_c ("", debug=self.debug)
@@ -1541,7 +1575,7 @@ class os8script:
   # and the 3 argument form where all status goes into the listing file.
   # We do the 3 argument form with a simple "os8" script command.
   
-  def pal8_command (self, line, script_file):
+  def pal8_command (self, line:str, script_file:typing.TextIO) -> str:
     if self.verbose: print("Running PAL8 on: " + line)
     reply = self.check_and_run("pal8", "R PAL8", script_file)
     if reply == -1: return "die"
@@ -1554,13 +1588,13 @@ class os8script:
        str(self.line_ct_stack[0]) + ": pal8_command: " + line)
 
     # Send our command line args and harvest results.
-    reply = self.simh.os8_cmd (line, self.replies_rex["pal8"])
+    reply = self.simh.os8_cmd (line, self.replies_rex["pal8"]) # pyright: ignore[reportArgumentType]
 
     err_count = 0
-    executed_line = self.simh._child.before.decode().strip()
+    before_str = self.simh.child_before()
+    executed_line = before_str.strip()
     mon = self.simh.test_result(reply, "Monitor Prompt", self.replies["pal8"], "")
     err_string = ""
-    ret_val = "success"
     expect_loop = 1
 
     # We're going to print all the errors we see
@@ -1574,11 +1608,11 @@ class os8script:
       lg  = self.simh.test_result(reply, "LINKS GENERATED", self.replies["pal8"], "")
  
       if ed:   # Got Errors Detected. Count them.
-        self.simh._child.expect(r"\d+")
+        self.simh.child.expect(r"\d+")
         err_count = int(self.simh.child_after().strip())
       elif lg: 
-        self.simh._child.expect(r"\d+")
-        link_count = int(self.simh.child_after().strip())
+        self.simh.child.expect(r"\d+")
+        # link_count = int(self.simh.child_after().strip())
       elif cd: # Got Command Decoder. Exit with failure.
         if self.debug: print ("call_pal8: Non-fatal error: Sending ^C")
         # Exit pal8. We'll confirm we got back to OS/8 monitor below.
@@ -1587,10 +1621,10 @@ class os8script:
         err_string += ("\t" + self.simh.child_after().strip() + "\n")
         
       expect_loop += 1
-      reply = self.simh._child.expect(self.replies_rex["pal8"])
+      reply = self.simh.child.expect(self.replies_rex["pal8"]) # type: ignore
       mon = self.simh.test_result(reply, "Monitor Prompt", self.replies["pal8"], "")
     if err_count > 0 or err_string != "":
-      print ("PAL8 Error: \n\t" + executed_line)
+      print ("PAL8 Error: \n\t" + executed_line) # type: ignore
       print (err_string)
       return "fail"
     return "success"
@@ -1604,8 +1638,10 @@ class os8script:
   # different from the expected "octal dump of differences" use case.
   # "NOTHING OUTPUT" means success.
   # Any "USER ERROR" output means failure.
+  # Although all commands are called with the script_file from the main loop,
+  # our call to check_and_run doesn't use it.
 
-  def ocomp_command (self, line, script_file):
+  def ocomp_command (self, line:str, script_file:typing.Union[None,typing.TextIO]) -> str:
     if self.verbose: print("Running OCOMP on: " + line)
     reply = self.check_and_run("ocomp", "R OCOMP", script_file)
     if reply == -1: return "die"
@@ -1618,9 +1654,10 @@ class os8script:
        str(self.line_ct_stack[0]) + ": ocomp_command: " + line)
 
     # Send our command and harvest results.
-    reply = self.simh.os8_cmd (line, self.replies_rex["ocomp"])
+    reply = self.simh.os8_cmd (line, self.replies_rex["ocomp"]) # pyright: ignore[reportArgumentType]
     if "transcript" in self.options_enabled:
-      print (self.simh._child.before.decode().strip())
+      outstr = self.simh.child_before()
+      print (outstr.strip())
 
     ret_val = "fail"
     expect_loop = 1
@@ -1646,10 +1683,11 @@ class os8script:
         # Exit OCOMP. We'll confirm we got back to OS/8 monitor below.
         self.simh.os8_send_ctrl ('c')      
 
-      reply = self.simh._child.expect(self.replies_rex["ocomp"])
+      reply = self.simh.child.expect(self.replies_rex["ocomp"]) # type: ignore
 
       if "transcript" in self.options_enabled:
-        print (self.simh._child.before.decode().strip())
+        outstr = self.simh.child_before()
+        print (outstr.strip())
 
       expect_loop += 1
 
@@ -1660,20 +1698,22 @@ class os8script:
   
   #### begin_command ###################################################
   
-  def begin_command (self, line, script_file):
+  def begin_command (self, line:str, script_file:typing.TextIO) -> str:
     if not self.booted:
       print("Cannot execute begin subcommand block at line " + \
         str(self.line_ct_stack[0]) + ". OS/8 has not been booted.")
       return "die"
 
-    sub_commands = {"build": self.build_subcomm,
-                    "cdprog": self.cdprog_subcomm}
+    sub_commands:dict[str,Callable[[str, typing.TextIO],str]] = {
+      "build": self.build_subcomm,
+      "cdprog": self.cdprog_subcomm}
   
     m = re.match(_comm_re, line)
     if m == None:
       print("Could not parse sub-command at line " + \
         str(self.line_ct_stack[0]) + ": " + line)
-    if m.group(1) not in sub_commands:
+      return "fail"
+    elif m.group(1) not in sub_commands:
       print("Ignoring unrecognized sub-command at line " + \
         str(self.line_ct_stack[0]) + ": " + m.group(1))
       print("Ignoring everything to next end.")
@@ -1683,7 +1723,7 @@ class os8script:
       # Any os8-run command may be called after a simh command that left us
       # in simh context. Check to see if we need to restart OS/8.
       # We could resume, but restart is safer.
-      if self.simh._context == "simh":
+      if self.simh.context == "simh":
         self.restart_command(line, script_file)
 
       return sub_commands[m.group(1)](m.group(3), script_file)
@@ -1694,13 +1734,13 @@ class os8script:
   # Use RU not R because we will save it.
   # Allow specifying WHICH version of build on the command line.
   
-  def build_subcomm (self, old_line, script_file):
+  def build_subcomm (self, old_line:str, script_file:typing.TextIO) -> str:
     os8_comm = "RU " + old_line
     if self.verbose:
       print("Line " + str(self.line_ct_stack[0]) + ": " + os8_comm)
 
     # Run BUILD and confirm it has started successfully.
-    reply = self.simh.os8_cmd (os8_comm, self.replies_rex["build"], debug=self.debug)
+    reply = self.simh.os8_cmd (os8_comm, self.replies_rex["build"], debug=self.debug) # pyright: ignore[reportArgumentType]
     if self.simh.test_result (reply, "BUILD Prompt", self.replies["build"], \
                               "build_subcomm startup " + os8_comm, debug=self.debug) == False:
       print ("Line " + str(self.line_ct_stack[0]) + ": " + os8_comm + " failed.")
@@ -1713,7 +1753,7 @@ class os8script:
     # Submit the lines from script file to BUILD sub-command.
     for line in script_file:
       line = self.basic_line_parse(line, script_file)
-      if line == None: continue
+      if line == "": continue
   
       m = re.match(_comm_re, line)
       if m == None:
@@ -1752,8 +1792,8 @@ class os8script:
         if self.verbose:
           print("Line " + str(self.line_ct_stack[0]) + ": end BUILD")
         if self.debug:
-          print("before: " + self.simh._child.before.decode().strip())
-          print("after: " + self.simh.child_after().strip())
+          self.simh.dbg_before("build subcomm: before:")
+          self.simh.dbg_after("build subcomm: after:")
         # Return to monitor.
         # Note! Unlike many commands build does NOT echo "^C!"
         self.simh.os8_ctrl_c ("build_subcomm end with no argument.")
@@ -1788,7 +1828,7 @@ class os8script:
                  ": BUILD KBM: " + kbm_arg + ", CD: " + cd_arg)
 
           # Confirm prompted for OS8 binary.
-          reply = self.simh.os8_cmd ("BUILD", self.replies_rex["build"], debug=self.debug)
+          reply = self.simh.os8_cmd ("BUILD", self.replies_rex["build"], debug=self.debug) # pyright: ignore[reportArgumentType]
           if self.simh.test_result(reply, "LOAD OS8", self.replies["build"], "build_subcomm 5") == False:
             print("No prompt for LOAD OS/8 in BUILD command within BUILD at line " + \
               str(self.line_ct_stack[0]) + ".")
@@ -1796,14 +1836,14 @@ class os8script:
             return "die"
 
           # Send it and confirm prompted for CD binary.
-          reply = self.simh.os8_cmd (kbm_arg, self.replies_rex["build"], debug=self.debug)
+          reply = self.simh.os8_cmd (kbm_arg, self.replies_rex["build"], debug=self.debug) # pyright: ignore[reportArgumentType]
           if self.simh.test_result(reply, "LOAD CD", self.replies["build"], "build_subcomm 6") == False:
             print("No prompt for LOAD CD in BUILD command within BUILD at line " + \
               str(self.line_ct_stack[0]) + ".")
             print("Fatal error. Aborting script.")
             return "die"
           # Send it and confirm we're back in BUILD command mode.
-          reply = self.simh.os8_cmd (cd_arg, self.replies_rex["build"], debug=self.debug)
+          reply = self.simh.os8_cmd (cd_arg, self.replies_rex["build"], debug=self.debug) # pyright: ignore[reportArgumentType]
           if self.simh.test_result(reply, "BUILD Prompt", self.replies["build"], "build_subcomm 7") == False:
             print ("BUILD command within build failed.  Aborting script.")
             return "die"
@@ -1815,7 +1855,7 @@ class os8script:
       comm = build_sub + " " + rest
       if self.verbose:
         print("Line " + str(self.line_ct_stack[0]) + ": BUILD-> " + comm)
-      reply = self.simh.os8_cmd (comm, self.replies_rex["build"], debug=self.debug)
+      reply = self.simh.os8_cmd (comm, self.replies_rex["build"], debug=self.debug) # pyright: ignore[reportArgumentType]
 
       # Special case "BOOT" sub-command: May ask, "WRITE ZERO DIRECT?"
       # Will give a monitor prompt when done.
@@ -1824,7 +1864,7 @@ class os8script:
                                  "", debug=self.debug):
           if self.debug:
             print("Got, \"WRITE ZERO DIRECT?\". Sending \"Y\".")
-          reply = self.simh.os8_cmd("Y", self.replies_rex["build"], debug=self.debug)
+          reply = self.simh.os8_cmd("Y", self.replies_rex["build"], debug=self.debug) # pyright: ignore[reportArgumentType]
 
         if self.simh.test_result(reply, "SYS BUILT", self.replies["build"], "", debug=self.debug):
           # Successful boot.  We're now at monitor level.
@@ -1843,8 +1883,9 @@ class os8script:
       # If it's not fatal, continue running BUILD.
       if self.simh.test_result(reply, "BUILD Prompt", self.replies["build"], \
                                "build_subcomm 9", debug=self.debug) == False:
+        before_str = self.simh.child_before()
         print("BUILD error at line " + str(self.line_ct_stack[0]) + \
-          " with command " + self.simh._child.before.decode().strip())
+          " with command " + before_str.strip())
         if self.replies["build"][reply][2] == True:
           print ("Fatal error.  Ignoring rest of this block.")
           self.ignore_to_subcomm_end(os8_comm, script_file, "build")
@@ -1853,7 +1894,7 @@ class os8script:
           return "fail"
         # To continue, we need to ask pexpect to get that BUILD prompt before
         # resuming after an error. Ignore everything until we get it.
-        self.simh._child.expect("\n\\$$")
+        self.simh.child.expect(r"\n\$$")
         
     print("Warning end of file encountered with no end of BUILD command block at line " + \
       str(self.line_ct_stack[0]) + ".")
@@ -1864,7 +1905,7 @@ class os8script:
   # Cycle through OS/8 command decoder with the command specified
   # in the argument.
   
-  def cdprog_subcomm (self, old_line, script_file):
+  def cdprog_subcomm (self, old_line:str, script_file:typing.TextIO) -> str:
     os8_comm = "RU " + old_line
     end_str = "cdprog " + old_line
     if self.verbose:
@@ -1885,7 +1926,7 @@ class os8script:
     # Track whether we need to exit and ignore the rest of the block.
     for line in script_file:
       line = self.basic_line_parse(line, script_file)
-      if line == None: continue
+      if line == "": continue
   
       # Test for special case, "end" and act on it if present.
       m = re.match(_comm_re, line)
@@ -1920,11 +1961,12 @@ class os8script:
       reply = self.simh.os8_cmd (line)
       if self.debug:
         print ("cdprog sent line. Got reply: " + str(reply) + " -> " + \
-               self.simh._os8_replies [reply][0])
+               self.simh.os8_replies [reply][0])
 
       # Transcribe our output if desired.
       if "transcript" in self.options_enabled:
-        print (self.simh._child.before.decode().strip())
+        outstr = self.simh.child_before()
+        print (outstr.strip())
 
       mon = self.simh.os8_test_result(reply, "Monitor Prompt", "")
       cd  = self.simh.os8_test_result(reply, "Command Decoder Prompt", "")
@@ -1938,7 +1980,7 @@ class os8script:
         # Test the fatal bit in the error structure.
         # IF True: we returned to OS/8. Say we're ignoring the block and return failure.
         # Otherwise we should continue.
-        if self.simh._os8_replies[reply][2] == True:
+        if self.simh.os8_replies[reply][2] == True:
           print ("Fatal error. Ignoring rest of this block.")
           self.ignore_to_subcomm_end(os8_comm, script_file, end_str)
           # Print error message.
@@ -1948,10 +1990,10 @@ class os8script:
           return "fail"
         else:
           print ("Non-fatal error encountered with: " + line)
-          print ("\t" + self.simh._os8_replies[reply][0])
+          print ("\t" + self.simh.os8_replies[reply][0])
           # To continue, we need to ask pexpect to get that Command Decoder
           # prompt before resuming after an error. Ignore everything until we get it.
-          self.simh._child.expect("\n\\*$")
+          self.simh.child.expect(r"\n\*$")
     print("Warning end of file encountered at line " + \
         str(self.line_ct_stack[0]) + \
         " with no end of cdprog command block.")
@@ -1970,7 +2012,7 @@ class os8script:
   #### check_exists ####################################################
   # Check existence of all files needed
   
-  def check_exists (s, image_copyins):
+  def check_exists (self, image_copyins:list[str]):
     for copyin in image_copyins:
       image = copyin[1]
       image_path = dirs.os8mi + image

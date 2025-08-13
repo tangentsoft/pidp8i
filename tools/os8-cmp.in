@@ -1,4 +1,4 @@
-#!/usr/bin/env @PYCMD@
+#!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 ########################################################################
 # Compare the files on two OS/8 media images by extracting
@@ -37,6 +37,7 @@
 # Bring in just the basics so we can bring in our local modules
 import os
 import sys
+import typing
 
 sys.path.insert (0, os.path.dirname (__file__) + '/../lib')
 sys.path.insert (0, os.getcwd () + '/lib')
@@ -46,29 +47,26 @@ from pidp8i import *
 from simh   import *
 
 # Other global Python modules
-import glob
-import subprocess
-import string
 import re
 
 
 #### GLOBALS AND CONSTANTS #############################################
 
 progmsg = True
-DEBUG = False
-VERBOSE = False
-QUIET = False
-SYSTEM = False
-FORCE = False
+debug_arg = False
+verbose_arg = False
+quiet_arg = False
+system_arg = False
+force_arg = False
 
 # Default RK05 system image to attach if no sys specified.
-_default_sys_image = "@OS8_TOOLTIME@"
+_default_sys_image = "v3d-patched.rk05"
 _default_sys_path = dirs.os8mo + _default_sys_image
 _default_att_spec = {"simh_name": "rk", "unit": "0", "image": _default_sys_path}
 # _default_att_spec = ["rk", "0", _default_sys_path]
 
 # Regex for parsing an argument string into a sys device
-_dev_arg_regex_str = "-(rk|td|dt|rx)(\d?)(s)?"
+_dev_arg_regex_str = r"-(rk|td|dt|rx)(\d?)(s)?"
 _dev_arg_re = re.compile(_dev_arg_regex_str)
 
 # Regex for parsing an action file att string into a sys device.  Note
@@ -82,7 +80,7 @@ _os8_from_simh_dev = {"rk" : "RK", "td" : "DTA", "dt" : "DTA", "rx" : "RX"}
 _os8_partitions = {"RK": ["A", "B"]}
 
 # OS/8 file name matching regex
-_os8_file_re = re.compile("(\S+):(\S+)?")
+_os8_file_re = re.compile(r"(\S+):(\S+)?")
 
 # PIP option flags we support and pass thru.  PIP has other options we
 # do not try to map to our program functionality.  The key bit is the
@@ -109,13 +107,13 @@ _option_to_pip = dict(zip(
 # one slash, returning the string between the dollar sign and the
 # first slash in group 1 and the rest in group 2.
 # No whitespace in the string.
-_expandable_re = re.compile ("^\$([^/\s]+)/(\S*)$")
+_expandable_re = re.compile (r"^\$([^/\s]+)/(\S*)$")
 
 
 #### abort_prog ########################################################
 # Print err_string and exit with -1 return status.
 
-def abort_prog (err_str):
+def abort_prog (err_str:str) -> typing.NoReturn:
   print("Abort: " + err_str)
   sys.exit(-1)
 
@@ -123,34 +121,34 @@ def abort_prog (err_str):
 #### parse_attach ######################################################
 # Parser for OS/8 attach spec.
 
-def parse_attach (action_plan, match, imagename):
+def parse_attach (action_plan:dict[str,typing.Union[list[str],list[list[str]]]], match:typing.Match[str], imagename:str):
   if match.group(2) == None or match.group(2) == "":
-    abort_prog ("Need unit number for: " + match.group(1) + ".")
+    abort_prog ("Need unit number for: " + match.group(1) + ".") # type: ignore
 
   image_spec = {}
   image_spec["simh_name"] = match.group(1)
   image_spec["unit"] = match.group(2)
   image_spec["image"] = imagename
   if image_spec["simh_name"] not in _os8_from_simh_dev:
-    print ("Unsupported device: " + image_spec["simh_name"])
+    print ("Unsupported device: " + image_spec["simh_name"]) # type: ignore
     return
   image_spec["os8_name"] = _os8_from_simh_dev[image_spec["simh_name"]]
   image_spec["devices"] = []
   if image_spec["os8_name"] in _os8_partitions:
     image_spec["part_count"] = len (_os8_partitions[image_spec["os8_name"]])
     for partition in _os8_partitions[image_spec["os8_name"]]:
-      image_spec["devices"].append(image_spec["os8_name"] + partition + image_spec["unit"] + ":")
+      image_spec["devices"].append(image_spec["os8_name"] + partition + image_spec["unit"] + ":") # type: ignore
   else:
     image_spec["part_count"] = 1
-    image_spec["devices"].append(image_spec["os8_name"] + image_spec["unit"] + ":")
+    image_spec["devices"].append(image_spec["os8_name"] + image_spec["unit"] + ":") # type: ignore
   # image_spec = [match.group(1), match.group(2), imagename]
   if match.group(3) == 's': 
-    if action_plan ["sys"] != None:
+    if action_plan["sys"] != []:
       print("Already specified system device. Ignoring sys mount of: " + imagename)
     else:
-      action_plan["sys"] = image_spec
+      action_plan["sys"] = image_spec # type: ignore
   else:
-    action_plan["mount"].append(image_spec)
+    action_plan["mount"].append(image_spec) # type: ignore
 
 
 #### path_expand #######################################################
@@ -163,7 +161,7 @@ def parse_attach (action_plan, match, imagename):
 # defined in lib/pidp8i/dirs.py.
 # We abort if the path expansion fails.
 
-def path_expand (path):
+def path_expand (path:str) -> str:
   m = re.match(_expandable_re, path)
   if m == None: return path
   var = m.group(1)
@@ -189,33 +187,43 @@ def path_expand (path):
 # device name, lacking a file name part after it.  Otherwise, we use the
 # local OS's "is a directory" path check.
 
-def is_directory(path):
-  if DEBUG: "is_directory (" + path + ")"
+def is_directory(path:str) -> bool:
+  if debug_arg: print("is_directory (" + path + ")")
   m = re.match(_os8_file_re, path)
   if m != None:
-    if DEBUG: print("OS/8 Match: DEV: " + m.group(1) + ", File: " + str(m.group(2)))
+    if debug_arg: print("OS/8 Match: DEV: " + m.group(1) + ", File: " + str(m.group(2)))
     if m.group(2) == None or m.group(2) == "": 
       return True     # Just a device so yes it's a directory.
     else: return False
   if has_os8_wildcards(path):
-    if DEBUG: print("Has wildcards.")
+    if debug_arg: print("Has wildcards.")
     return False
   return os.path.isdir(path)
+
+#### has_os8_wildcards #################################################
+# Returns True if the passed file name has OS/8 style wildcards.
+
+def has_os8_wildcards (filename:str) -> bool:
+  os8_wild_cards = "*?"
+  for char in os8_wild_cards:
+    if char in filename: return True
+  return False
+
 
 
 #### file_list_from_expect #############################################
 # Given a block of text output by the Python Expect module used by class
 # simh, parse it with the assumption that it contains OS/8 DIR output.
 
-def file_list_from_expect(before):
-  file_list = []
+def file_list_from_expect(before:str) -> list[str]:
+  file_list:list[str] = []
   lines = before.split("\r")
   for line in lines[1:]:    # First line is our command. Skip it.
     line = line.strip()
     if line == "": continue
-    m = re.match("(\S+)\s*\.(\S+)", line)
+    m = re.match(r"(\S+)\s*\.(\S+)", line)
     if m == None: continue
-    # if DEBUG: print("file_list_from_expect: group 1: " + m.group(1) + ", group 2: " + m.group(2))
+    # if debug_arg: print("file_list_from_expect: group 1: " + m.group(1) + ", group 2: " + m.group(2))
     fname = m.group(1) + "." + m.group(2)
     file_list.append(fname)
   return file_list
@@ -226,7 +234,7 @@ def file_list_from_expect(before):
 # The source and destination file specifications are interpreted as in
 # the USAGE message below.  (Look for "colon".)
 
-TERSE_USAGE = 'usage: ' + os.path.basename (__file__) + \
+_terse_usage = 'usage: ' + os.path.basename (__file__) + \
               " [-dhvqyf] [-<dev><unit>[s] image1] [-<dev><unit>[s] image2] [[-y]\n" + \
 """
 
@@ -241,11 +249,11 @@ TERSE_USAGE = 'usage: ' + os.path.basename (__file__) + \
     """ + \
       os.path.basename (__file__) + " -rk0s os8v3d-patched.rk05 -dt0 master.tu56 "
 
-USAGE = TERSE_USAGE + """
+_usage = _terse_usage + """
     To see more detailed documentation specify -v -h
 """
         
-VERBOSE_USAGE = TERSE_USAGE + """
+verbose_arg__usage = _terse_usage + """
 
     This program compares two OS/8 media image files by attaching them
     to the SIMH PDP-8 simulater, and booting OS/8.
@@ -273,50 +281,42 @@ VERBOSE_USAGE = TERSE_USAGE + """
 # Determine which images to mount and where.
 # Set any bit-wise arguments seen.
 
-def parse_args ():
-  global DEBUG
-  global VERBOSE
-  global QUIET
-  global SYSTEM
-  global FORCE
+def parse_args() -> dict[str,typing.Union[list[str],list[list[str]]]]:
+  global debug_arg
+  global verbose_arg
+  global quiet_arg
+  global system_arg
+  global force_arg
 
-  action_plan = {}
-  action_plan["sys"] = None
+  action_plan:dict[str,typing.Union[list[str],list[list[str]]]] = {}
+  action_plan["sys"] = []
   action_plan["mount"] = []
   action_plan["copy"] = []
 
   idx = 1
   numargs = len(sys.argv)
-
-  filespec_seen = 0
-  mode_opt = "i"                              # start of with default of binary.
-  first_mode = mode_opt
-  source = ""
-  destination = ""
-  # Keep file_list and mode_list in sync.
-  file_and_mode_list = []
   
   while idx < numargs:
-    image_idx = 1
+
     arg = sys.argv[idx]
 
     # First the simple bit set options
     if arg == "-d":
-      DEBUG = True
+      debug_arg = True
     elif arg == "-h":
-      if VERBOSE:
-        print(VERBOSE_USAGE)
+      if verbose_arg:
+        print(verbose_arg__usage)
       else:
-        print(USAGE)
+        print(_usage)
       sys.exit(0)
     elif arg == "-q":
-      QUIET = True
+      quiet_arg = True
     elif arg == "-v":
-      VERBOSE = 1
+      verbose_arg = 1
     elif arg == "-f":
-      FORCE = True
+      force_arg = True
     elif arg == "-y":
-      SYSTEM = True
+      system_arg = True
 
     # Not a simple bit set option.
     
@@ -338,10 +338,10 @@ def parse_args ():
 # If the dirname doesn't exist, make it and return False
 # If it does, return True
 
-def find_or_mkdir (dirname):
+def find_or_mkdir (dirname:str) -> bool:
   if os.path.isdir (dirname):
     return True
-  if VERBOSE or DEBUG:
+  if verbose_arg or debug_arg:
     print("Creating directory " + dirname)
   # Make the directory here.
   os.mkdir (dirname)
@@ -352,10 +352,8 @@ def find_or_mkdir (dirname):
 # Extract all files from given device to the given directory
 # using SIMH object, s.
 
-def extract (s, device, directory):
-  pip_option = "/I"
-
-  if VERBOSE or DEBUG:
+def extract (s:Simh, device:str, directory:str):
+  if verbose_arg or debug_arg:
     print("Extracting " + device + " into " + directory)
       
   # This will be a "from" type of copy with a source of *.*.
@@ -363,31 +361,34 @@ def extract (s, device, directory):
   # We attach destination to ptp. We've already done POSIX globing.
     
   # Use OS/8 Direct to enumerate our input files.
-  if DEBUG:
+  if debug_arg:
     print("Calling OS/8 DIRECT on : " + device)
-  s.os8_cmd ("DIR " + device + "/F=1", "\d+\s+FREE BLOCKS", debug=DEBUG)
+
+  dir_replies = [
+    re.compile(r"\d+\s+FREE BLOCKS")
+  ]
+  s.os8_cmd ("DIR " + device + "/F=1", dir_replies, debug=debug_arg)
   # Now harvest direct output.  One file per line.  Ignore blank lines.
   # Maybe parse the FREE BLOCKS Output.
   # Done when we see a dot.
-  files = file_list_from_expect(s._child.before.decode())
+  files = file_list_from_expect(s.child_before()) # type: ignore
   # Confirm return to monitor after call to DIR command.
   s.os8_cfm_monitor ("os8_cmp=: extract: Return to monitor after DIR failed.")  
   for filename in files:
-    if VERBOSE or DEBUG:
+    if verbose_arg or debug_arg:
       print("Calling os8_pip_from: copy from: " + \
             "{" + device + "}{" + filename + "}" + \
-            " to: " + directory + ", mode: " + pip_option)
-    s.os8_pip_from(device + filename, directory, "/I", debug=DEBUG)
+            " to: " + directory + ", mode: " + pip_option) # type: ignore
+    s.os8_pip_from(device + filename, directory, "/I", debug=debug_arg)
   # System head extract goes here.
 
 
 #### compare ###########################################################
 # Call diff -q on the leftdir and rightdir
 
-def compare (left, right):
+def compare (left:str, right:str):
   compare_args = ["diff", "-q", left, right]
-  compare_str = "diff -q " + left + " " + right
-  if VERBOSE or DEBUG:
+  if verbose_arg or debug_arg:
     print ("Calling compare: " + str(compare_args))
   subprocess.call (compare_args, cwd = ".")
   
@@ -397,81 +398,81 @@ def compare (left, right):
 def main ():
 
   action_plan = parse_args()
-  if action_plan == None:
+  if action_plan == {}:
     abort_prog ("No action plan was parsed.")
-  if DEBUG: print(str(action_plan))
+  if debug_arg: print(str(action_plan))
 
   # Create the SIMH child instance and tell it where to send log output
   try:
-    s = simh (dirs.build, True)
+    s = Simh (dirs.build, True)
   except (RuntimeError) as e:
-    print("Could not start simulator: " + e.message + '!')
+    print("Could not start simulator: " + e.message + '!') # type: ignore
     exit (1)
-  # s.set_logfile (os.fdopen (sys.stdout.fileno (), 'wb', 0))
-  s.set_logfile (open ("logfile.txt", 'wb'))
-  if VERBOSE: s.verbose = True
+  # s.set_logfile (os.fdopen (sys.stdout.fileno (), 'w', 0))
+  s.set_logfile (open ("logfile.txt", 'w')) # type: ignore
+  if verbose_arg: s.verbose = True
   
   # Perform sys attach
   att_spec = action_plan["sys"]
-  if att_spec == None: att_spec = _default_att_spec
-  simh_boot_dev = att_spec["simh_name"] + att_spec["unit"]     # Compose simh dev from name and unit.
-  imagename = att_spec["image"]
-  if not os.path.exists (imagename):
-    abort_prog ("Requested boot image file: " + imagename + " not found.")
-  if VERBOSE or DEBUG:
-    print("Attaching " + simh_boot_dev + " to " + imagename)
-  s.simh_cmd ("att " + simh_boot_dev + " " + imagename, debug=DEBUG)
+  if att_spec == []: att_spec = _default_att_spec
+  simh_boot_dev = att_spec["simh_name"] + att_spec["unit"]     # type: ignore # Compose simh dev from name and unit.
+  imagename = att_spec["image"] # type: ignore
+  if not os.path.exists (imagename): # type: ignore
+    abort_prog ("Requested boot image file: " + imagename + " not found.") # type: ignore
+  if verbose_arg or debug_arg:
+    print("Attaching " + simh_boot_dev + " to " + imagename) # type: ignore
+  s.simh_cmd ("att " + simh_boot_dev + " " + imagename, debug=debug_arg) # type: ignore
 
   
   # Attach other mounts
   # Create the directories that will catch the extraction.
   # If the directory already exists abort.
   for att_spec in action_plan["mount"]:
-    simh_dev = att_spec["simh_name"] + att_spec["unit"]     # Compose simh dev from name and unit.
-    imagename = att_spec["image"]
-    if os.path.exists (imagename) == False:
-      abort_prog ("Required image " + imagename + " not found.")
-    if VERBOSE or DEBUG:
-      print("Attaching " + simh_dev + " to " + imagename)
-    s.simh_cmd ("att " + simh_dev + " " + imagename, debug=DEBUG)
+    simh_dev = att_spec["simh_name"] + att_spec["unit"]     # type: ignore # Compose simh dev from name and unit.
+    imagename = att_spec["image"] # type: ignore
+    if os.path.exists (imagename) == False: # type: ignore
+      abort_prog ("Required image " + imagename + " not found.") # type: ignore
+    if verbose_arg or debug_arg:
+      print("Attaching " + simh_dev + " to " + imagename) # type: ignore
+    s.simh_cmd ("att " + simh_dev + " " + imagename, debug=debug_arg) # type: ignore
 
   # From here on in, if we only had one mount spec,
   # Compare against the system device, by adding it as a "mount" in action plan.
   if len(action_plan["mount"]) < 2:
-    action_plan["mount"].insert(0, action_plan["sys"])
+    action_plan["mount"].insert(0, action_plan["sys"]) # type: ignore
 
   # Boot.
-  if VERBOSE or DEBUG: print("Booting " + simh_boot_dev + "...")
+  if verbose_arg or debug_arg: print("Booting " + simh_boot_dev + "...") # type: ignore
   # Confirm successful boot into OS/8. Note we call simh_cmd with _os8_replies!
-  reply = s.simh_cmd ("boot " + simh_boot_dev, s._os8_replies_rex, debug=DEBUG)
+  reply = s.simh_cmd ("boot " + simh_boot_dev, s._os8_replies_rex, debug=debug_arg) # type: ignore
   s.os8_test_result (reply, "Monitor Prompt", "os8-cp")
 
   # Perform file extraction from all partitions of all attached images.
   for att_spec in action_plan["mount"]:
-    for i in range(att_spec["part_count"]):
-      os8dev = att_spec["devices"][i]
-      suffix = os8dev[:-1]
-      att_dir = os.path.basename(att_spec["image"]) + "_" + suffix
-      found = find_or_mkdir (att_dir)
+    for i in range(att_spec["part_count"]): # type: ignore
+      os8dev = att_spec["devices"][i] # type: ignore
+      suffix = os8dev[:-1] # type: ignore
+      att_dir = os.path.basename(att_spec["image"]) + "_" + suffix # type: ignore
+      found = find_or_mkdir (att_dir) # type: ignore
       if found:
-        print ("Existing extraction found: " + att_dir)
-        if FORCE:
-          if VERBOSE: print ("Overwrite forced.")
-          extract (s, os8dev, att_dir)
+        print ("Existing extraction found: " + att_dir) # type: ignore
+        if force_arg:
+          if verbose_arg: print ("Overwrite forced.")
+          extract (s, os8dev, att_dir) # type: ignore
       else:
         print ("Existing dir not found.")
-        extract (s, os8dev, att_dir)
+        extract (s, os8dev, att_dir) # type: ignore
 
   # Detach all mounts and then sys.
   s.esc_to_simh()
   for att_spec in action_plan["mount"]:
-    simh_dev = att_spec["simh_name"] + att_spec["unit"]     # Compose simh dev from name and unit.
-    if VERBOSE or DEBUG:
-      print("Detaching " + simh_dev)
-    s.simh_cmd ("det " + simh_dev, debug=DEBUG)
-  if VERBOSE or DEBUG:
-    print("Detaching " + simh_boot_dev)
-  s.simh_cmd ("det " + simh_boot_dev, debug=DEBUG)
+    simh_dev = att_spec["simh_name"] + att_spec["unit"]     # type: ignore # Compose simh dev from name and unit.
+    if verbose_arg or debug_arg:
+      print("Detaching " + simh_dev) # type: ignore
+    s.simh_cmd ("det " + simh_dev, debug=debug_arg) # type: ignore
+  if verbose_arg or debug_arg:
+    print("Detaching " + simh_boot_dev) # type: ignore
+  s.simh_cmd ("det " + simh_boot_dev, debug=debug_arg) # type: ignore
 
   # Perform compare
   # Currently hard coded to work only first 2 Attached filesystems.
@@ -482,26 +483,28 @@ def main ():
   # To fix this:
   # Confirm that the two devices have comparable partition names/counts.
   # Decide on a mapping between partitions of different counts.
-  if left_spec["part_count"] != right_spec["part_count"]:
-    abort_prog ("Can only compare devices with same number of partitions.\n\t" \
-                + left_dev + " with " + str (left_partcount) + " != " \
-                + right_dev + " with " + str (right_partcount))
+  if left_spec["part_count"] != right_spec["part_count"]: # type: ignore
+    abort_str = "Can only compare devices with same number of partitions.\n\t"
+    abort_str += (left_spec + " with " + str (left_partcount) + " != ") # type: ignore
+    abort_str += (right_spec + " with " + str (right_partcount)) # type: ignore
+    
+    abort_prog ( abort_str) # type: ignore
 
   # From here, be guided by left partition count.
 
-  for i in range(left_spec["part_count"]):
-    left_suffix = left_spec["devices"][i][:-1]
-    left_dir = os.path.basename(left_spec["image"]) + "_" + left_suffix
-    right_suffix = right_spec["devices"][i][:-1]
-    right_dir = os.path.basename(right_spec["image"]) + "_" + right_suffix
-    if VERBOSE: print ("Compare: " + left_dir + " and  " + right_dir)
-    compare (left_dir, right_dir)
+  for i in range(left_spec["part_count"]): # type: ignore
+    left_suffix = left_spec["devices"][i][:-1] # type: ignore
+    left_dir = os.path.basename(left_spec["image"]) + "_" + left_suffix # type: ignore
+    right_suffix = right_spec["devices"][i][:-1] # type: ignore
+    right_dir = os.path.basename(right_spec["image"]) + "_" + right_suffix # type: ignore
+    if verbose_arg: print ("Compare: " + left_dir + " and  " + right_dir) # type: ignore
+    compare (left_dir, right_dir) # type: ignore
 
   # And shut down the simulator.
   # Shutting down the simulator exits the program.
   # So we do it last.
-  if VERBOSE or DEBUG:
+  if verbose_arg or debug_arg:
     print("Quitting simh.")
-  s._child.sendline("quit")
+  s.child.sendline("quit")
 
 if __name__ == "__main__": main()

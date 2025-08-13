@@ -46,19 +46,15 @@ from simh      import *
 from os8script import *
 
 # Other global Python modules
-import glob
 import subprocess
-import string
 import re
 import argparse
-import io
-
 
 #### GLOBALS AND CONSTANTS #############################################
 
 progmsg = True
-DEBUG = False
-VERBOSE = False
+debug_arg = False
+verbose_arg = False
 QUIET = False
 
 # Sections found in a pspec file:
@@ -68,7 +64,7 @@ _pspec_sections = ["format:", "inputs:", "outputs:", "build:", "cleanups:"]
 _pspec_formats = ["tu56", "rk05"]
 
 # Default RK05 system image to attach if no sys specified.
-_default_sys_image = "@OS8_TOOLTIME@"
+_default_sys_image = "v3d-patched.rk05"
 _default_sys_path = dirs.os8mo + _default_sys_image
 _default_att_spec = ["rk", "0", _default_sys_path]
 
@@ -122,7 +118,7 @@ _command_set = [["deps", "Create .mk format dependency file from inputs"],
 #### abort_prog ########################################################
 # Print err_string and exit with -1 return status.
 
-def abort_prog (err_str):
+def abort_prog (err_str:str):
   print("Abort: " + err_str)
   sys.exit(-1)
 
@@ -137,7 +133,7 @@ def abort_prog (err_str):
 # defined in lib/pidp8i/dirs.py.
 # We abort if the path expansion fails.
 
-def path_expand (path):
+def path_expand (path:str) -> str:
   m = re.match(_expandable_re, path)
   if m == None: return path
   var = m.group(1)
@@ -147,13 +143,14 @@ def path_expand (path):
     return os.path.join(val,m.group(2))
   else:
     abort_prog ("{$" + var + "} is not a valid path expansion in " + path)
+    return ""
   
 
 #### dest_expand ########################################################
 # Return a full path based either on the --destdir option or
 # the default _pkg_obj_dir
 
-def dest_expand (args, fname, default):
+def dest_expand (args:argparse.Namespace, fname:str, default:str) -> str:
   if args.destdir: return os.path.join(args.destdir, fname)
   else: return  os.path.join(default, fname)
 
@@ -161,14 +158,14 @@ def dest_expand (args, fname, default):
 #### parse_pspec ########################################################
 # Parse the pspec file named by pkg
 
-def parse_pspec (pkg_inpath):
+def parse_pspec (pkg_inpath:str) -> dict[str,list[str]]:
+  pspec:dict[str,list[str]] = {}
   try:
     pspec_file = open (pkg_inpath, "r")
   except IOError:
     print(pkg_inpath + " not found. Skipping.")
-    return None
+    return pspec
 
-  pspec = {}
   for section in _pspec_sections:
     pspec [section] = []
 
@@ -196,10 +193,10 @@ def parse_pspec (pkg_inpath):
 #### make_mk ###########################################################
 # Make the .mk output file
 
-def make_deps (pkg_name, pspec):
+def make_deps (pkg_name:str, pspec:dict[str,list[str]]) -> str:
   if len(pspec["inputs:"]) == 0:
     print ("Nothing to make")
-    return None
+    return ""
 
   outstr = ""
 
@@ -211,7 +208,7 @@ def make_deps (pkg_name, pspec):
 
   outstr += (pkg_srcs + ":= ")
   for src in pspec["inputs:"]:
-    outstr += ("\\\n\t@srcdir@/" + src)
+    outstr += ("\\\n\t./" + src)
 
   outstr += ("\n\n" + pkg_bin + " = bin/" + pkg_name + "." + pkg_fmt + "\n")
 
@@ -238,7 +235,7 @@ def make_deps (pkg_name, pspec):
 # Start a sub-process that executes the build: lines from the pspec file,
 # or if there aren't any, call os8-run on the builder script.
 
-def run_builder (pkg_name, pspec, args):
+def run_builder (pkg_name:str, pspec:dict[str,list[str]], args:argparse.Namespace):
   if len(pspec["build:"]) > 0:
     # Build lines to execute
     # We probably need a chdir here because of assumptions about where the pspec is.
@@ -251,7 +248,7 @@ def run_builder (pkg_name, pspec, args):
   else:
     script_name = pkg_name + "-" + pspec["format:"][0] + ".os8"
     script_path = find_script (script_name, args)
-    if script_path == None:
+    if script_path == "":
       print ("Could not find script: " + script_name)
       return
     tool = os.path.join (dirs.build, 'bin', "os8-run")
@@ -261,38 +258,28 @@ def run_builder (pkg_name, pspec, args):
       subprocess.call (tool + " " + script_path, shell = True)
       
 
-#### script_install ###################################################
-# Call os8script commands to eiter perform install of pspec outputs
-# or create a file containing the install commands suitable for submission
-# to os8-run.
-# If inc_file is None, we perform the install.
-# If there is an inc_file we do NOT perform install.
-#   We append to the file.  We ignore dry_run.
-#   The dry_run option under these conditions set stdout to inc_file.
-# We do it this way so that only 1 routine is responsible for defining
-# the install commands whether the be directly executed or saved in a script.
+#### script_merge #####################################################
+#
+# Create a file containing the install commands from pspec
+# suitable for submission to os8-run
+#
 
-def script_install (os8, pspec, pkg_name, args, inc_file):
+def script_merge (pspec:dict[str,list[str]], pkg_name:str, args:argparse.Namespace, inc_file:typing.TextIO):
   if len(pspec["outputs:"]) == 0:
     print ("Nothing to install from package " + pkg_name)
     return
-
-  if inc_file != None:
-    inc_file.write ("# Install of " + pkg_name + "\n")
 
   pkg_fmt = pspec["format:"][0]
   if pkg_fmt == "tu56": dev = "dt1"
   else: dev = "rk1"
 
   mount_str = dev + " $os8mo/" + pkg_name + "." + pkg_fmt + " ro required\n"
-
-  if inc_file != None:
-    inc_file.write ("mount " + mount_str)
+  
+  if args.dry_run:
+      print ("Install of " + pkg_name + ":\nmount " + mount_str)    
   else:
-    if args.dry_run:
-      print ("install of " + pkg_name + ":\nmount " + mount_str)      
-    else:
-      os8.mount_command (mount_str, None)
+    inc_file.write ("# Install of " + pkg_name + "\n")  
+    inc_file.write ("mount " + mount_str)
 
   for dest in pspec["outputs:"]:
     m = re.match (_output_spec_re, dest)
@@ -300,26 +287,60 @@ def script_install (os8, pspec, pkg_name, args, inc_file):
     inst_str = "COPY " + dest
 
     if args.debug > 0 or args.verbose: print ("output: " + inst_str)
-    if inc_file != None:
-        inc_file.write ("os8 " + inst_str + "\n")
+    
+    if args.dry_run:
+      print (inst_str)  
     else:
-      if args.dry_run:
-        print (inst_str)
-      else:
-        os8.os8_command (inst_str, None)
+        inc_file.write ("os8 " + inst_str + "\n")
 
-  if inc_file != None:
-     inc_file.write ("umount " + dev + "\n\n")
+  if args.dry_run:
+    print ("umount " + dev)
   else:
-     if args.dry_run  and inc_file == None:
-       print ("umount " + dev)
-     else:
-       os8.umount_command (dev, None)
+     inc_file.write ("umount " + dev + "\n\n")
+       
+
+#### script_install ###################################################
+#
+# Call OS8Script commands to perform install of pspec outputs
+
+
+def script_install (os8:OS8Script, pspec:dict[str,list[str]], pkg_name:str, args:argparse.Namespace):
+  if len(pspec["outputs:"]) == 0:
+    print ("Nothing to install from package " + pkg_name)
+    return
+
+  pkg_fmt = pspec["format:"][0]
+  if pkg_fmt == "tu56": dev = "dt1"
+  else: dev = "rk1"
+
+  mount_str = dev + " $os8mo/" + pkg_name + "." + pkg_fmt + " ro required\n"
+
+  if args.dry_run:
+    print ("install of " + pkg_name + ":\nmount " + mount_str)      
+  else:
+    os8.mount_command (mount_str, None) # type: ignore
+
+  for dest in pspec["outputs:"]:
+    m = re.match (_output_spec_re, dest)
+    if m == None: print ("Mal-formed output: spec: " + dest + ". Ignored.")
+    inst_str = "COPY " + dest
+
+    if args.debug > 0 or args.verbose: print ("output: " + inst_str)
+    
+    if args.dry_run:
+      print (inst_str)
+    else:
+      os8.os8_command (inst_str, None)
+
+  if args.dry_run:
+    print ("umount " + dev)
+  else:
+    os8.umount_command (dev, None)
 
 #### script_delete ###################################################
-# Call os8script commands to perform delete of pspect outputs and cleanups
+# Call OS8Script commands to perform delete of pspect outputs and cleanups
 
-def script_delete (os8, pspec, pkg_name, args):
+def script_delete (os8:OS8Script, pspec:dict[str,list[str]], pkg_name:str, args:argparse.Namespace):
   if len(pspec["outputs:"]) == 0:
     print ("Nothing to delete from package " + pkg_name)
     return
@@ -329,7 +350,9 @@ def script_delete (os8, pspec, pkg_name, args):
 
   for dest in pspec["outputs:"]:
     m = re.match (_output_spec_re, dest)
-    if m == None: print ("Mal-formed output: spec: " + dest + ". Ignored.")
+    if m == None: 
+      print ("Mal-formed output: spec: " + dest + ". Ignored.")
+      continue
     del_str = "DEL " + m.group(1) + m.group(4)
     if args.debug > 0 or args.verbose: print ("output: " + del_str)
     if args.dry_run:
@@ -349,7 +372,7 @@ def script_delete (os8, pspec, pkg_name, args):
 #### find_pkg  #########################################################
 # Use a search heuristic to find the package given its name.
 
-def find_pkg (pkg_name, pkg_base, pkg_dir, args):
+def find_pkg (pkg_name:str, pkg_base:str, pkg_dir:str, args:argparse.Namespace) -> str:
   if args.debug > 5:
     print ("find_pkg: Name: " + pkg_name + ", Base: " + pkg_base + ", Dir: " + pkg_dir)
   
@@ -363,7 +386,7 @@ def find_pkg (pkg_name, pkg_base, pkg_dir, args):
     pkg_path = os.path.join (args.destdir, pkg_name)
     if args.debug > 9: print ("Trying: " + pkg_path)
     if os.path.exists (pkg_path):
-      if args.debug > 4: print ("Found in " + args.destdir + " as " + pkg_ame)
+      if args.debug > 4: print ("Found in " + args.destdir + " as " + pkg_name)
       return pkg_path
 
     pkg_path = os.path.join (args.destdir, pkg_name + ".pspec")
@@ -378,12 +401,12 @@ def find_pkg (pkg_name, pkg_base, pkg_dir, args):
     if args.debug > 4: print ("Found in " + _pkg_pspec_dir)
     return pkg_path
 
-  return None
+  return ""
 
 #### find_script  ######################################################
 # Use a search heuristic to find the builder script given a package name.
 
-def find_script (script_name, args):
+def find_script (script_name:str, args:argparse.Namespace) -> str:
   if args.debug > 5:
     print ("find_script: Name: " + script_name)
   
@@ -406,7 +429,7 @@ def find_script (script_name, args):
     if args.debug > 4: print ("Found " + script_path)
     return script_path
 
-  return None
+  return ""
 
 #### start_os8 #########################################################
 # Create and start up an os8 script runner
@@ -414,18 +437,18 @@ def find_script (script_name, args):
 # Return the running os8 object handle.
 # If we can't start os8, it's a fatal error. Quit here!
 
-def start_os8(targ_path, args):
+def start_os8(targ_path:str, args:argparse.Namespace) -> OS8Script:
   try:
-    s = simh (dirs.build, True)
+    s = Simh (dirs.build, True)
   except (RuntimeError) as e:
-    print("Could not start simulator: " + e.message + '!')
+    print("Could not start simulator: " + e.message + '!') # type: ignore
     sys.exit (1)
 
-  if VERBOSE:
+  if verbose_arg:
     s.verbose = True
-    s.set_logfile (os.fdopen (sys.stdout.fileno (), 'wb', 0))
+    s.set_logfile (os.fdopen (sys.stdout.fileno (), 'w', 0)) # type: ignore
 
-  os8 = os8script (s, [], [], verbose=VERBOSE, debug=args.debug>0)
+  os8 = OS8Script (s, [], [], verbose=verbose_arg, debug=args.debug>0)
 
   if args.debug >0 or args.dry_run: print ("Perform " + args.command + " on " + targ_path)
 
@@ -440,7 +463,7 @@ def start_os8(targ_path, args):
 # A seen item contains lots of information:
 #  pkg_name, dev, name
 
-def conflicts (seen, pspec, pkg_name, args):
+def conflicts (seen:list[dict[str,str]], pspec:dict[str,list[str]], pkg_name:str, args:argparse.Namespace):
   if len(pspec["outputs:"]) == 0:
     print ("No outputs in package " + pkg_name)
     return
@@ -448,7 +471,9 @@ def conflicts (seen, pspec, pkg_name, args):
   for dest in pspec["outputs:"]:
     found = False
     m = re.match (_output_spec_re, dest)
-    if m == None: print ("Mal-formed output: spec: " + dest + ". Ignored.")
+    if m == None:
+      print ("Mal-formed output: spec: " + dest + ". Ignored.")
+      continue
     output_name = m.group(4)
     # Save device and file name as a seen item.
     for this in seen:
@@ -457,7 +482,7 @@ def conflicts (seen, pspec, pkg_name, args):
         print  ("Warning: " + output_name + " gets installed on " + this ["dev"] + \
                 " by package " + this ["pkg_name"])
     if found == False:
-      item = {"pkg_name": pkg_name, "dev": m.group(1), "name": output_name}
+      item:dict[str,str] = {"pkg_name": pkg_name, "dev": m.group(1), "name": output_name}
       if args.debug > 9: print ("Adding item: " + str(item))
       seen.append(item)
 
@@ -465,7 +490,7 @@ def conflicts (seen, pspec, pkg_name, args):
 # Use the OCOMP program in the target to verify that the output: items
 # are present and match what is in the package target file.
 
-def verify (os8, pspec, pkg_name, args):
+def verify (os8:OS8Script, pspec:dict[str,list[str]], pkg_name:str, args:argparse.Namespace):
   if len(pspec["outputs:"]) == 0:
     print ("No outputs in package " + pkg_name)
     return
@@ -481,10 +506,12 @@ def verify (os8, pspec, pkg_name, args):
 
   for dest in pspec["outputs:"]:
     m = re.match (_output_spec_re, dest)
-    if m == None: print ("Mal-formed output: spec: " + dest + ". Ignored.")
+    if m == None: 
+      print ("Mal-formed output: spec: " + dest + ". Ignored.")
+      continue
     input_name = m.group(3) + m.group(4)
     output_name = m.group(1) + m.group(4)
-    if args.debug > 9: print ("\tChecking: " + output_name)
+    if args.debug > 9: print ("\tChecking: " + output_name) # type: ignore
     ocomp_str = "TTY:<" + input_name + "," + output_name
 
     result = os8.ocomp_command (ocomp_str, None)
@@ -548,9 +575,9 @@ def main ():
     if len(args.packages) == 0:
       abort_prog ("Need at least one package to work.")
 
-  # If we need an os8script object, put it here.
-  os8 = None
-  seen = []
+  # If we need an OS8Script object, put it here.
+  once = True
+  seen:list[dict[str,str]] = []
   
   # The pkg_spec from command line may be a package name, or a file path.
   # We need the name, and may or may not get the ".pspec" at the end.
@@ -563,7 +590,7 @@ def main ():
     if args.debug >0:  print ("Package name: " + pkg_name)
 
     pkg_inpath = find_pkg (pkg_name, pkg_base, pkg_dir, args)
-    if pkg_inpath == None:
+    if pkg_inpath == "":
       print ("Could not find package: " + pkg_spec)
       continue
 
@@ -571,7 +598,7 @@ def main ():
     
     # We assume all command will require parsing the pspec.
     pspec = parse_pspec(pkg_inpath)
-    if pspec == None: continue
+    if pspec == {}: continue
 
     pkg_fmt = pspec["format:"][0]
     if args.command == "format":
@@ -601,44 +628,45 @@ def main ():
       print ("Generating include script for " + pkg_name + "...")
       if args.dry_run:
         print ("Include: " + pkg_name)
-        script_install (None, pspec, pkg_name, args, sys.stdout)
+        script_merge (pspec, pkg_name, args, sys.stdout)
       else:
-        incfile.write ("# Install: " + pkg_name + "\n")
-        script_install (None, pspec, pkg_name, args, incfile)
+        incfile.write ("# Install: " + pkg_name + "\n") # type: ignore
+        script_merge (pspec, pkg_name, args, incfile) # type: ignore
 
     if args.command == "build" or do_all:
       run_builder(pkg_name, pspec, args)
 
     # This calls start_os8 once if we need it.
-    if inst_cmd and os8 == None:
+    if inst_cmd and once:
       targ_path = dest_expand (args, args.target, _target_dir)
+      once = False
       os8 = start_os8(targ_path, args)
 
     if args.command == "install" or do_all:
-      print ("Installing " + pkg_name + " to " + targ_path + "...")
-      script_install (os8, pspec, pkg_name, args, None)
+      print ("Installing " + pkg_name + " to " + targ_path + "...") # type: ignore
+      script_install (os8, pspec, pkg_name, args) # type: ignore
 
     if args.command == "uninstall":
-      print ("Removing " + pkg_name + " from " + targ_path + "...")
-      script_delete (os8, pspec, pkg_name, args)
+      print ("Removing " + pkg_name + " from " + targ_path + "...") # type: ignore
+      script_delete (os8, pspec, pkg_name, args) # type: ignore
 
     if args.command == "conflicts":
       print ("Checking for conflicts with package " + pkg_name)
       conflicts (seen, pspec, pkg_name, args)
 
     if args.command == "verify":
-      print ("Verifying package " + pkg_name + " on " + targ_path)
-      verify (os8, pspec, pkg_name, args)
+      print ("Verifying package " + pkg_name + " on " + targ_path) # type: ignore
+      verify (os8, pspec, pkg_name, args) # type: ignore
 
   if args.command == "include" and args.dry_run == False:
-    incfile.close()
+    incfile.close() # type: ignore
 
 
   # It is vitally important that we exit gracefully. Otherwise
   # The install actions may not be successfully be committed to media.
-  if inst_cmd and os8 != None:
-    os8.simh.simh_cmd ("detach all")
-    os8.simh._child.sendline("quit")
+  if inst_cmd and os8 != None: # type: ignore
+    os8.simh.simh_cmd ("detach all") # type: ignore
+    os8.simh.child.sendline("quit") # type: ignore
 
 
 if __name__ == "__main__": main()

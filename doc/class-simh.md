@@ -11,18 +11,27 @@ certainly beats writing PDP-8 code to achieve the same ends!
 When someone on the mailing list asked for a way to automatically
 drive a demo script he'd found online, it was natural to generalize
 the core functionality of `mkos8` as a reusable Python class, then
-write a script to make use of it. The result is `class simh`, currently
+write a script to make use of it. The result is `class Simh`, currently
 used by six different scripts in the PiDP-8/I software distribution
 including `os8-run` and the `teco-pi-demo` demo script.
 
 The basis for this work is `pexpect` the Python Expect library.
 
 This document describes how `teco-pi-demo` works, and through it, how
-`class simh` works, with an eye toward teaching you how to reuse this
+`class Simh` works, with an eye toward teaching you how to reuse this
 functionality for your own ends.
 
 [ori]: https://tangentsoft.com/pidp8i/doc/trunk/doc/os8-run.md
 [py]:  https://www.python.org/
+
+
+## Typographical Conventions
+
+This document uses capitalization to re-enforce the distinction between
+
+ * the CPU emulation environment expressed in all caps, SIMH,
+ * the Python class we have created, expressed as a capitalized word, Simh,
+ * procedures within the Simh class, which we prefix with simh_
 
 
 ## Invocation
@@ -51,9 +60,9 @@ installed it somewhere else, you'll need to adjust these paths.
 ## Starting SIMH
 
 The first thing we'll do is start SIMH as a child process of our
-Python script under control of an instance of `class simh`:
+Python script under control of an instance of `class Simh`:
 
-    s = simh (dirs.build)
+    s = Simh(dirs.build)
 
 We call that instance `s` for short, because we will be calling its
 methods a lot in this script. 
@@ -62,10 +71,10 @@ We pass `dirs.build` as the first parameter to the constructor, which
 tells it how to find the PDP-8 simulator program, derived from the
 code shipped on GitHub by the SIMH project, configured and modified
 for the needs of the PiDP-8/I project.  We call this the child program,
-as it is what `class simh` controls from the outside.
+as it is what `class Simh` controls from the outside.
 
 There is an optional second parameter to the constructor, a Boolean
-flag that controls whether `class simh` starts the fully-featured
+flag that controls whether `class Simh` starts the fully-featured
 PiDP-8/I simulator or falls back to something closer to the pristine
 upstream SIMH PDP-8 simulator.  By default, we do the former, so
 that the simulator updates front panel LEDs with internal simulator
@@ -88,13 +97,13 @@ started if it isn’t needed.
 The next step is to tell the `s` object where to send its logging
 output:
 
-    s.set_logfile (os.fdopen (sys.stdout.fileno (), 'wb', 0))
+    s.set_logfile (os.fdopen (sys.stdout.fileno (), 'w', 0))
 
 Contrast the corresponding line in `os8-run` which chooses whether to send
 logging output to the console or to a log file:
 
-    s.set_logfile (open (dirs.log + 'os8-run' + '.log', 'ab') \
-        if not VERY_VERBOSE else os.fdopen (sys.stdout.fileno (), 'wb', 0))
+    s.set_logfile (open (dirs.log + 'os8-run' + '.log', 'a') \
+        if not VERY_VERBOSE else os.fdopen (sys.stdout.fileno (), 'w', 0))
 
 Note that this more complicated scheme appends to the log file instead
 of overwriting it because there are cases where `os8-run` gets run
@@ -120,21 +129,35 @@ Although `pexpect` can search replies for a regular expression string,
 or a list of such strings, the helper methods use an array of compiled
 regular expressions.
 
-The simh class contains two arrays, `_simh_replies` and `_os8_replies`
-with corresponding arrays of compiled regular expressions, `_simh_replies_rex`,
-and `_os8_replies_rex`.
+The Simh class contains two arrays, `simh_replies` and `os8_replies`
+with corresponding arrays of compiled regular expressions, `simh_replies_rex`,
+and `os8_replies_rex`.
 
-You can use the simh Class replies or define some for yourself. Example:
+Our reply is a tuple of three items: 
+ * A user-friendly name for the reply.
+ * The regular expression that matches exactly what we're looking for.
+ * A boolean that is used with OS/8 to determine whether or not we return
+   return to the OS/8 keyboard monitor:
+   `True` if we returned to the keyboard monitor.
+   `False` if we did not return to monitor, but intead stayed running.
+
+The boolean is kept in the simh_replies tuples, but is ignored.
+We keep it so that we don't have to write everything about replies
+twice, once for OS/8 replies and once for SIMH replies. 
+
+You can use the Simh class replies or define some for yourself. Example:
 
 ```
-my_replies = [
-  ["Sample Reply", "Sample Reply\s+.*\n$", "False"],
-  ["Fatal Error", "Fatal error was\s+.*\n$", "True"]
+import typing              # Implement strong type checking style
+
+my_replies:list[tuple[str, str, bool]] = [
+  ("Sample Reply", r"Sample Reply\s+.*\n$", "False"),
+  ("Fatal Error", r"Fatal error was\s+.*\n$", "True")
 ]
 
-my_replies_rex = []
+my_replies_rex:list[typing.Pattern[str]] = []
 for item in my_replies:
-   my_replies_rex.append(re.compile(item[1].encode()))
+   my_replies_rex.append(re.compile(item[1]))
 
 ```
 
@@ -142,7 +165,7 @@ Often you want your replies in addition to the errors you might
 want from OS/8.  In that case you'd do something like:
 
 ```
-my_replies.extend(s._os8_replies)
+my_replies.extend(s.os8_replies)
 ```
 Of course the extend would appear before the computation of
 `my_replies_rex`.
@@ -171,7 +194,7 @@ s.test_result(reply, "Fatal Error", my_replies, "myfunc")
 The reply item at the index given by `reply` is examined. And the desired reply
 is matched against the first element of that item.  If it matches, `True` is returned,
 otherwise `False` is returned.  If the caller string is present, (in this case,
-`"myfunc"`, a message is printed if the reply doesn't match the expected reply.
+`"myfunc"`), a message is printed if the reply doesn't match the expected reply.
 If the caller string is the empty string, no message is printed.  This makes it
 easy to add error diagnostics without a lot of extra work.
 
@@ -184,7 +207,7 @@ and `os8_test_result` that use the relevant array so you don't have to keep typi
 So the following two are equivalent:
 
 ```
-s.test_result(reply, "Prompt", s._simh_replies, "myfunc", debug=True)
+s.test_result(reply, "Prompt", s.simh_replies, "myfunc", debug=True)
 
 s.simh_test_result(reply, "Prompt", "myfunc", debug=True)
 ```
@@ -213,7 +236,7 @@ Now we attach the RK05 disk image to the PiDP-8/I simulator found by the
     print "Booting " + rk + "..."
     s.simh_cmd ("att rk0 " + rk)
     s.simh_test_result (reply, "Prompt", "main 1")
-    reply = s.simh_cmd ("boot rk0", s._os8_replies_rex)
+    reply = s.simh_cmd ("boot rk0", s.os8_replies_rex)
     s.os8_test_result (reply, "Monitor Prompt", "main 2")
 
 A couple subtle points:  We issued a command to SIMH to attach the rk0
@@ -238,10 +261,8 @@ The bulk of `teco-pi-demo` consists of more calls to `simh.os8_cmd`
 and `simh.cmd`. Read the script if you want more examples.
 
 **IMPORTANT:** When you specify the [regular expression][re] strings
-for result matching, and want literal matches for characters that
-are special to regular expressions such as dot `.`, asterisk `*`,
-etc., you need to be preface the characterpair of backslashes.
-Example:  To match a literal dollar sign you would say `\\$`.
+remember to define your string as a literal string `r""` rather than
+`""`.
 
 [re]: https://en.wikipedia.org/wiki/Regular_expression
 
@@ -253,7 +274,7 @@ is getting the commands: SIMH, the OS/8 Keyboard Monitor,
 the OS/8 Command Decoder, or some read/eval/print loop in
 a program being run.
 
-Your use of the simh class needs to be mindful of this.
+Your use of the Simh class needs to be mindful of this.
 Throughout this document every attempt has been made to be clear
 on which methods keep track of context switches for you and
 which do not.
@@ -294,9 +315,9 @@ need to run a sub-program with a different interrupt character:
   # a known state and the running program is quiescent
   # before calling this method. Otherwise pexpect may get lost.
 
-  def os8_ctrl_c (self, caller = "", debug=False):
+  def os8_ctrl_c (self, caller:str = "", debug:bool=False) -> bool:
     self.os8_send_ctrl ("c")
-    self._child.expect("\\^C")
+    self.child.expect(r"\^C")
     return self.os8_cfm_monitor (caller)
 
 ```
@@ -372,7 +393,7 @@ The way `teco-pi-demo` does it is to send a `cont` command to SIMH:
     s.send_line ('cont')
 ```
 
-A previous version of the simh class would sometime hang the
+A previous version of the Simh class would sometime hang the
 simulator unless a small delay were inserted before escaping to
 the SIMH context.  We believe this is no longer necessary.
 However the problems with `cont` made implementors gun shy
@@ -386,7 +407,7 @@ If your use of OS/8 is such that all required state is saved to disk
 before re-entering OS/8, you can call the `simh_restart_os8` method to
 avoid the need for a delay *or* a reboot.
 
-It sends the simh command `go 7600` which is the traditional "restart
+It sends the SIMH command `go 7600` which is the traditional "restart
 at the OS/8 entrypoint" commonly used from the PDP-8 front panel.
 It then uses `os8_test_result` to confirm that it got a monitor prompt.
 `simh_restart_os8` has an optional `caller` argument to make it
@@ -401,7 +422,7 @@ quick and easy to print an error if returning to the monitor failed.
 
 At some point you always need to test your results and make sure
 you are where you think you are.  Otherwise some corner case will
-trip up your use of the simh class, and the error message you will
+trip up your use of the Simh class, and the error message you will
 get is a 60 second pause, and a big backtrace.
 
 But often you need to send and receive data in a much less structured
@@ -424,7 +445,7 @@ way than that used by `os8_cmd` and `simh_cmd`.  Here is what you need:
 It is recommended that you use the `quit` method to exit the simulator.
 It will make sure it selects the simh context before trying to quit.
 
-Indeed it's further recommended that you send a command to simh to
+Indeed it's further recommended that you send a command to SIMH to
 detach all devices to make sure any buffered output is flushed.
 You need to test for the SIMH prompt to make sure you've succeeded.
 
@@ -432,7 +453,7 @@ You need to test for the SIMH prompt to make sure you've succeeded.
 ```
   s.simh_cmd ("detach all")
   s.simh_test_result(reply, "Prompt", my_replies_rex, "myprog")
-  s._child.sendline("quit")
+  s.child.sendline("quit")
 
 ```
 
@@ -462,18 +483,18 @@ may need to do #2.  We could probably get away with zeroing page 0.
 
 ## But There's More!
 
-The above introduced you to most of the functionality of `class simh`
+The above introduced you to most of the functionality of `class Simh`
 used by `teco-pi-demo`. It is a useful exercise to read through [the
-simh class's source code][ssc]. There are many useful and interesting
-methods in the simh class that are documented there not here. Although
+Simh class's source code][ssc]. There are many useful and interesting
+methods in the Simh class that are documented there not here. Although
 it started off as a simple class amenable to quick study, some heavy
 duty drivers for configuration of OS/8 devices under SIMH were added.
 The source file is organized places the lower level methods first and
-proceeds through progressively higher level ones, first for simh
+proceeds through progressively higher level ones, first for SIMH
 direct interaction and the OS/8 interaction.
 
 The `os8-run` script has a whole [higher level library][os8script]
-built on top of the simh class that includes state machines for
+built on top of the Simh class that includes state machines for
 executing complex commands like BUILD and applying patches with
 ODT and FUTIL.
 

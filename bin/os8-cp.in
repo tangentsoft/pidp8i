@@ -36,6 +36,9 @@
 # Bring in just the basics so we can bring in our local modules
 import os
 import sys
+import glob
+import re
+import typing
 
 sys.path.insert (0, os.path.dirname (__file__) + '/../lib')
 sys.path.insert (0, os.getcwd () + '/lib')
@@ -44,27 +47,20 @@ sys.path.insert (0, os.getcwd () + '/lib')
 from pidp8i import *
 from simh   import *
 
-# Other global Python modules
-import glob
-import subprocess
-import string
-import re
-
-
 #### GLOBALS AND CONSTANTS #############################################
 
 progmsg = True
-DEBUG = False
-VERBOSE = False
-QUIET = False
+debug_arg = False
+verbose_arg = False
+quiet_arg = False
 
 # Default RK05 system image to attach if no sys specified.
-_default_sys_image = "@OS8_TOOLTIME@"
+_default_sys_image = "v3d-patched.rk05"
 _default_sys_path = dirs.os8mo + _default_sys_image
 _default_att_spec = ["rk", "0", _default_sys_path]
 
 # Regex for parsing an argument string into a sys device
-_dev_arg_regex_str = "-(rk|td|dt|rx)(\d?)(s)?"
+_dev_arg_regex_str = r"-(rk|td|dt|rx)(\d?)(s)?"
 _dev_arg_re = re.compile(_dev_arg_regex_str)
 
 # Regex for parsing an action file att string into a sys device.  Note
@@ -78,7 +74,7 @@ _os8_from_simh_dev = {"rk" : "RK", "td" : "DTA", "dt" : "DTA", "rx" : "RX"}
 _os8_partitions = {"RK": ["A", "B"]}
 
 # OS/8 file name matching regex
-_os8_file_re = re.compile("(\S+):(\S+)?")
+_os8_file_re = re.compile(r"(\S+):(\S+)?")
 
 # PIP option flags we support and pass thru.  PIP has other options we
 # do not try to map to our program functionality.  The key bit is the
@@ -105,13 +101,13 @@ _option_to_pip = dict(zip(
 # one slash, returning the string between the dollar sign and the
 # first slash in group 1 and the rest in group 2.
 # No whitespace in the string.
-_expandable_re = re.compile ("^\$([^/\s]+)/(\S*)$")
+_expandable_re = re.compile (r"^\$([^/\s]+)/(\S*)$")
 
 
 #### abort_prog ########################################################
 # Print err_string and exit with -1 return status.
 
-def abort_prog (err_str):
+def abort_prog (err_str:str) -> typing.NoReturn:
   print("Abort: " + err_str)
   sys.exit(-1)
 
@@ -119,18 +115,18 @@ def abort_prog (err_str):
 #### parse_attach ######################################################
 # Parser for OS/8 attach spec.
 
-def parse_attach (action_plan, match, imagename):
+def parse_attach (action_plan:dict[str,typing.Union[list[str],list[list[str]]]], match:typing.Match[str], imagename:str):
   if match.group(2) == None or match.group(2) == "":
-    abort_prog ("Need unit number for: " + match.group(1) + ".")
+    abort_prog ("Need unit number for: " + match.group(1) + ".") # type: ignore
 
-  image_spec = [match.group(1), match.group(2), imagename]
+  image_spec:list[str] = [match.group(1), match.group(2), imagename]
   if match.group(3) == 's': 
-    if action_plan ["sys"] != None:
+    if action_plan ["sys"] != []:
       print("Already specified system device. Ignoring sys mount of: " + imagename)
     else:
       action_plan["sys"] = image_spec
   else:
-    action_plan["mount"].append(image_spec)
+    action_plan["mount"].append(image_spec) # type: ignore
 
 
 #### path_expand #######################################################
@@ -143,7 +139,7 @@ def parse_attach (action_plan, match, imagename):
 # defined in lib/pidp8i/dirs.py.
 # We abort if the path expansion fails.
 
-def path_expand (path):
+def path_expand (path:str) -> str:
   m = re.match(_expandable_re, path)
   if m == None: return path
   var = m.group(1)
@@ -192,23 +188,23 @@ def path_expand (path):
 # A dollar sign appearing in a POSIX pathname is expanded with substitutions
 # from dirs.py.
 
-def parse_action_file(fname):
+def parse_action_file(fname:str) -> dict[str,typing.Union[list[str], list[list[str]]]]:
   try:
     manifest = open(fname, "r")
   except IOError:
     print(fname + " not found. Skipping.")
-    return None
+    return {}
 
-  ioline_re = re.compile("(\S+)\s+(\S+)\s+(\S+)")
+  ioline_re = re.compile(r"(\S+)\s+(\S+)\s+(\S+)")
 
-  action_plan = {}
-  action_plan["sys"] = None
+  action_plan:dict[str,typing.Union[list[str], list[list[str]]]] = {}
+  action_plan["sys"] = []
   action_plan["mount"] = []
   action_plan["copy"] = []
 
   for line in manifest:
     ioline = line.strip()
-    if DEBUG: print("parse_action_file: ioline: " + ioline)
+    if debug_arg: print("parse_action_file: ioline: " + ioline)
     if ioline == "": continue
     if ioline[0] == '#': continue                  # Allow comments
 
@@ -218,6 +214,7 @@ def parse_action_file(fname):
       continue
 
     option = m.group(1)
+    if option == None: option = ""
     source = m.group(2)
     destination = m.group(3)
     
@@ -253,16 +250,16 @@ def parse_action_file(fname):
 # device name, lacking a file name part after it.  Otherwise, we use the
 # local OS's "is a directory" path check.
 
-def is_directory(path):
-  if DEBUG: "is_directory (" + path + ")"
+def is_directory(path:str) -> bool:
+  if debug_arg: print("is_directory (" + path + ")")
   m = re.match(_os8_file_re, path)
   if m != None:
-    if DEBUG: print("OS/8 Match: DEV: " + m.group(1) + ", File: " + str(m.group(2)))
+    if debug_arg: print("OS/8 Match: DEV: " + m.group(1) + ", File: " + str(m.group(2)))
     if m.group(2) == None or m.group(2) == "": 
       return True     # Just a device so yes it's a directory.
     else: return False
   if has_os8_wildcards(path):
-    if DEBUG: print("Has wildcards.")
+    if debug_arg: print("Has wildcards.")
     return False
   return os.path.isdir(path)
 
@@ -270,7 +267,7 @@ def is_directory(path):
 #### has_os8_wildcards #################################################
 # Returns True if the passed file name has OS/8 style wildcards.
 
-def has_os8_wildcards (filename):
+def has_os8_wildcards (filename:str) -> bool:
   os8_wild_cards = "*?"
   for char in os8_wild_cards:
     if char in filename: return True
@@ -279,17 +276,17 @@ def has_os8_wildcards (filename):
 
 #### file_list_from_expect #############################################
 # Given a block of text output by the Python Expect module used by class
-# simh, parse it with the assumption that it contains OS/8 DIR output.
+# Simh, parse it with the assumption that it contains OS/8 DIR output.
 
-def file_list_from_expect(before):
-  file_list = []
+def file_list_from_expect(before:str) -> list[str]:
+  file_list:list[str] = []
   lines = before.split("\r")
   for line in lines[1:]:    # First line is our command. Skip it.
     line = line.strip()
     if line == "": continue
-    m = re.match("(\S+)\s*\.(\S+)", line)
+    m = re.match(r"(\S+)\s*\.(\S+)", line)
     if m == None: continue
-    # if DEBUG: print("file_list_from_expect: group 1: " + m.group(1) + ", group 2: " + m.group(2))
+    # if debug_arg: print("file_list_from_expect: group 1: " + m.group(1) + ", group 2: " + m.group(2))
     fname = m.group(1) + "." + m.group(2)
     file_list.append(fname)
   return file_list
@@ -298,7 +295,7 @@ def file_list_from_expect(before):
 #### append_copy #######################################################
 # Append a copy control array to the action_plan
 
-def append_copy(action_plan, mode, source, destination):
+def append_copy(action_plan:dict[str,typing.Union[list[str],list[list[str]]]], mode:str, source:str, destination:str):
   copy_type = ""
   if ":" in source:
     copy_type = "from"
@@ -318,12 +315,12 @@ def append_copy(action_plan, mode, source, destination):
       sys.exit(-1)
     destination = destination.upper()
     
-    if copy_type == "":
+    if copy_type == "": # type: ignore
       abort_prog ("append_copy: No OS/8 file spec found with source: " + source + ", destination: " + destination)
   else: destination = path_expand(destination)
 
   copyspec = [mode, source, destination, copy_type]
-  action_plan["copy"].append (copyspec)
+  action_plan["copy"].append (copyspec) # type: ignore
   
 
 #### parse_args ########################################################
@@ -373,7 +370,7 @@ USAGE = TERSE_USAGE + """
     To see more detailed documentation specify -v -h
 """
         
-VERBOSE_USAGE = TERSE_USAGE + """
+verbose_usage = TERSE_USAGE + """
 
     This program boots an OS/8 environment in the SIMH PDP-8 simulator
     then tries to behave like the POSIX program it is named after --
@@ -488,13 +485,13 @@ VERBOSE_USAGE = TERSE_USAGE + """
     Give -v to enable verbose status reporting.
 """
 
-def parse_args ():
-  global DEBUG
-  global VERBOSE
-  global QUIET
+def parse_args () -> dict[str,typing.Union[list[str],list[list[str]]]]:
+  global debug_arg
+  global verbose_arg
+  global quiet_arg
 
-  action_plan = {}
-  action_plan["sys"] = None
+  action_plan:dict[str,typing.Union[list[str],list[list[str]]]] = {}
+  action_plan["sys"] = []
   action_plan["mount"] = []
   action_plan["copy"] = []
 
@@ -507,24 +504,24 @@ def parse_args ():
   source = ""
   destination = ""
   # Keep file_list and mode_list in sync.
-  file_and_mode_list = []
+  file_and_mode_list:list[list[str]] = []
   
   while idx < numargs:
     arg = sys.argv[idx]
 
     # First the simple bit set options
     if arg == "-d":
-      DEBUG = True
+      debug_arg = True
     elif arg == "-h":
-      if VERBOSE:
-        print(VERBOSE_USAGE)
+      if verbose_arg:
+        print(verbose_usage)
       else:
         print(USAGE)
       sys.exit(0)
     elif arg == "-q":
-      QUIET = True
+      quiet_arg = True
     elif arg == "-v":
-      VERBOSE = 1
+      verbose_arg = 1
 
     # look for option args.
     elif arg in _arg_to_option:
@@ -541,7 +538,7 @@ def parse_args ():
         abort_prog ("No action file name.")
       argfilename = sys.argv[idx + 1]
       retval = parse_action_file(argfilename)
-      if retval == None:
+      if retval == {}:
         abort_prog ("No action plan could be made from " + argfilename + ".")
       else: return retval
       
@@ -557,33 +554,33 @@ def parse_args ():
       # Do file parser if we didn't get an OS/8 attach spec.
       else:
 
-        if DEBUG: print("File parsing of: " + arg)
+        if debug_arg: print("File parsing of: " + arg)
         
         # Need to know if arg is Linux. If so, we need to do globbing.
         # If you want OS/8 globbing, specify a device to prevent globbing
         # from being run.
         m = re.match(_os8_file_re, arg)
         if m == None:          # Yup, it's POSIX.  Glob it.
-          if DEBUG: print(arg + " is POSIX.")
+          if debug_arg: print(arg + " is POSIX.")
           more_files = glob.glob(arg)
           if more_files == []:
-            if DEBUG:
+            if debug_arg:
               print("No more files in POSIX Glob. Our file is: " + arg)
             more_files.append(arg)  # If file not found may be an OS/8 internal xfer.
           for new_file in more_files:
             if filespec_seen == 0:
               source = new_file
               first_mode = mode_opt
-              if DEBUG:
+              if debug_arg:
                 print("Globber: Setting initial source: " + source + \
                     " and mode: " + first_mode)
             elif filespec_seen == 1:
-              if DEBUG:
+              if debug_arg:
                 print("Globber: Setting initial destination: " + \
                     destination)
               destination = new_file  
             else:
-              if DEBUG: "Globber: Appending destination to list. New file is: " + new_file
+              if debug_arg: print("Globber: Appending destination to list. New file is: " + new_file)
               file_and_mode_list.append([mode_opt,destination])
               destination = new_file
             filespec_seen += 1
@@ -591,16 +588,16 @@ def parse_args ():
           if filespec_seen == 0:
             source = arg
             first_mode = mode_opt
-            if DEBUG:
+            if debug_arg:
               print("Setting initial source: " + source + \
                   " and mode: " + first_mode)
           elif filespec_seen == 1:
             destination = arg
-            if DEBUG: print("Setting initial destination: " + destination)
+            if debug_arg: print("Setting initial destination: " + destination)
           else:
             file_and_mode_list.append([mode_opt, destination])
             destination = arg
-            if DEBUG: "Appending destination to list. New file is: " + new_file
+            if debug_arg: print("Appending destination to list. New file is: " + new_file) # type: ignore
           filespec_seen += 1
 
     idx +=1        # Bottom of the while loop. Increment.
@@ -614,7 +611,7 @@ def parse_args ():
   # If source is OS/8, and has OS/8 wild cards, the destination must be a directory.
   else:
     # If more than 2 files, the destination must be either an OS/8 device or a Linux directory.
-    if DEBUG: print("Destination: " + destination)
+    if debug_arg: print("Destination: " + destination)
     if filespec_seen > 2 and is_directory(destination) == False:
       abort_prog ("Destination must be a Linux directory or OS/8 device for multiple source files.")
 
@@ -647,52 +644,52 @@ def parse_args ():
 def main ():
 
   action_plan = parse_args()
-  if action_plan == None:
+  if action_plan == {}:
     abort_prog ("No action plan was parsed.")
-  if DEBUG: print(str(action_plan))
+  if debug_arg: print(str(action_plan))
 
   # Create the SIMH child instance and tell it where to send log output
   try:
-    s = simh (dirs.build, True)
+    s = Simh (dirs.build, True)
   except (RuntimeError) as e:
-    print("Could not start simulator: " + e.message + '!')
+    print("Could not start simulator: " + e.message + '!') # type: ignore
     exit (1)
-  # s.set_logfile (os.fdopen (sys.stdout.fileno (), 'wb', 0))
-  s.set_logfile (open ("logfile.txt", 'wb'))
-  if VERBOSE: s.verbose = True
+  # s.set_logfile (os.fdopen (sys.stdout.fileno (), 'w', 0))
+  s.set_logfile (open ("logfile.txt", 'w')) # type: ignore
+  if verbose_arg: s.verbose = True
   
   # Perform sys attach
   att_spec = action_plan["sys"]
-  if att_spec == None: att_spec = _default_att_spec
-  simh_boot_dev = att_spec[0] + att_spec[1]     # Compose simh dev from name and unit.
+  if att_spec == []: att_spec = _default_att_spec
+  simh_boot_dev = att_spec[0] + att_spec[1]     # type: ignore # Compose simh dev from name and unit.
   imagename = att_spec[2]
-  if not os.path.exists (imagename):
-    abort_prog ("Requested boot image file: " + imagename + " not found.")
-  if VERBOSE or DEBUG:
-    print("Attaching " + simh_boot_dev + " to " + imagename)
-  s.simh_cmd ("att " + simh_boot_dev + " " + imagename, debug=DEBUG)
+  if not os.path.exists (imagename): # type: ignore
+    abort_prog ("Requested boot image file: " + imagename + " not found.") # type: ignore
+  if verbose_arg or debug_arg:
+    print("Attaching " + simh_boot_dev + " to " + imagename) # type: ignore
+  s.simh_cmd ("att " + simh_boot_dev + " " + imagename, debug=debug_arg) # type: ignore
 
-  images_to_zero = []
+  images_to_zero:list[list[str]] = []
   
   # Attach other mounts
   for att_spec in action_plan["mount"]:
     simh_dev = att_spec[0] + att_spec[1]     # Compose simh dev from name and unit.
     imagename = att_spec[2]
     if os.path.exists (imagename):
-      if VERBOSE or DEBUG:
+      if verbose_arg or debug_arg:
         print("Modifying existing " + simh_dev + " image " + imagename)
     else:
-      if VERBOSE or DEBUG:
+      if verbose_arg or debug_arg:
         print("Will create a new image file named: " + imagename)
       # Save this att_spec so we can zero it later.
-      images_to_zero.append (att_spec)
-    if VERBOSE or DEBUG:
+      images_to_zero.append (att_spec) # type: ignore
+    if verbose_arg or debug_arg:
       print("Attaching " + simh_dev + " to " + imagename)
-    s.simh_cmd ("att " + simh_dev + " " + imagename, debug=DEBUG)
+    s.simh_cmd ("att " + simh_dev + " " + imagename, debug=debug_arg)
 
-  if VERBOSE or DEBUG: print("Booting " + simh_boot_dev + "...")
+  if verbose_arg or debug_arg: print("Booting " + simh_boot_dev + "...") # type: ignore
   # Confirm successful boot into OS/8. Note we call simh_cmd with _os8_replies!
-  reply = s.simh_cmd ("boot " + simh_boot_dev, s._os8_replies_rex, debug=DEBUG)
+  reply = s.simh_cmd ("boot " + simh_boot_dev, s._os8_replies_rex, debug=debug_arg) # type: ignore
   s.os8_test_result (reply, "Monitor Prompt", "os8-cp")
 
   for att_spec in images_to_zero:
@@ -700,16 +697,16 @@ def main ():
     if os8dev in _os8_partitions:
       for partition in _os8_partitions[os8dev]:
         os8name = os8dev + partition + att_spec[1] + ":"
-        if VERBOSE or DEBUG:
+        if verbose_arg or debug_arg:
           print("Initializing directory of " + os8name + " in " + \
-              imagename)
-        s.os8_cmd ("ZERO " + os8name, debug=DEBUG)
+              imagename) # type: ignore
+        s.os8_cmd ("ZERO " + os8name, debug=debug_arg)
     else:
       os8name = os8dev + att_spec[1] + ":"
-      if VERBOSE or DEBUG:
+      if verbose_arg or debug_arg:
         print("Initializing directory of " + os8name + " in " + \
-            imagename)
-      s.os8_cmd ("ZERO " + os8name, debug=DEBUG)
+            imagename) # type: ignore
+      s.os8_cmd ("ZERO " + os8name, debug=debug_arg)
 
   # Perform copy operations
   for do_copy in action_plan["copy"]:
@@ -721,8 +718,8 @@ def main ():
       pip_option = _option_to_pip[mode_opt]
     else:
       abort_prog ("Unrecognized mode option: " + mode_opt)
-
-    if DEBUG:
+      
+    if debug_arg:
       print("Source: " + source + ", Destination: " + destination + \
           ", Mode: " + mode_opt + ".")
     # Is this "from" OS/8 to POSIX, "into" OS/8 from POSIX or "within" OS/8?
@@ -733,36 +730,36 @@ def main ():
     # "within" -- Use COPY.
     
     if copy_type == "into":
-      s.os8_pip_to(source, destination, pip_option, debug=DEBUG)
+      s.os8_pip_to(source, destination, pip_option, debug=debug_arg)
     elif copy_type == "from":
       if has_os8_wildcards(source):
         # Split off device from source:
         os8dev = source[0:source.index(":")+1]
-        if DEBUG: print("Wild card dev: " + os8dev)
+        if debug_arg: print("Wild card dev: " + os8dev)
         # Use OS/8 Direct to enumerate our input files.
-        if DEBUG:
+        if debug_arg:
           print("Calling OS/8 DIRECT on wild card filespec: " + source)
-        s.os8_cmd ("DIR " + source + "/F=1", "\d+\s+FREE BLOCKS", debug=DEBUG)
+        s.os8_cmd ("DIR " + source + "/F=1", r"\d+\s+FREE BLOCKS", debug=debug_arg) # type: ignore
         # Now harvest direct output.  One file per line.  Ignore blank lines.
         # Maybe parse the FREE BLOCKS Output.
         # Done when we see a dot.
         # s._child.expect("\d+\s+FREE BLOCKS")
-        files = file_list_from_expect(s._child.before.decode())
+        files = file_list_from_expect(s.child_before()) # type: ignore
 	# Confirm return to monitor after call to DIR command.
         s.os8_cfm_monitor ("os8_cp")  
         for filename in files:
-          if VERBOSE or DEBUG:
+          if verbose_arg or debug_arg:
             print("Wildcard call os8_pip_from: copy from: " + \
                 "{" + os8dev + "}{" + filename + "}" + \
                 " to: " + destination + ", mode: " + pip_option)
-          s.os8_pip_from(os8dev + filename, destination, pip_option, debug=DEBUG)
+          s.os8_pip_from(os8dev + filename, destination, pip_option, debug=debug_arg)
       else:
-        if VERBOSE or DEBUG:
+        if verbose_arg or debug_arg:
           print("Call os8_pip_from: copy from: " + source + " to " + \
               destination + ", mode: " + pip_option)
-        s.os8_pip_from(source, destination, pip_option, debug=DEBUG)
+        s.os8_pip_from(source, destination, pip_option, debug=debug_arg)
     elif copy_type == "within":
-      if VERBOSE or DEBUG:
+      if verbose_arg or debug_arg:
         print("Call COPY of: " + source + " to " + destination)
       s.os8_cmd ("COPY " + destination + "< " + source)
     else:
@@ -772,16 +769,16 @@ def main ():
   s.esc_to_simh()
   for att_spec in action_plan["mount"]:
     simh_dev = att_spec[0] + att_spec[1]     # Compose simh dev from name and unit.
-    if VERBOSE or DEBUG:
+    if verbose_arg or debug_arg:
       print("Detaching " + simh_dev)
-    s.simh_cmd ("det " + simh_dev, debug=DEBUG)
-  if VERBOSE or DEBUG:
-    print("Detaching " + simh_boot_dev)
-  s.simh_cmd ("det " + simh_boot_dev, debug=DEBUG)
+    s.simh_cmd ("det " + simh_dev, debug=debug_arg)
+  if verbose_arg or debug_arg:
+    print("Detaching " + simh_boot_dev) # type: ignore
+  s.simh_cmd ("det " + simh_boot_dev, debug=debug_arg) # type: ignore
 
   # And shut down the simulator.
-  if VERBOSE or DEBUG:
+  if verbose_arg or debug_arg:
     print("Quitting simh.")
-  s._child.sendline("quit")
+  s.child.sendline("quit")
 
 if __name__ == "__main__": main()

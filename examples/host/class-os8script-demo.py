@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 
-# Demo program for using class-os8script.
+# Demo program for using class-OS8Script.
 #
 # Starts SIMH, boots the default v3d.rk05 system image.
 # Starts OS/8 BASIC
@@ -30,13 +30,13 @@ from os8script import *
 # with an awareness that line numbers 10, and 20 would
 # trigger on a test for 0, 1, or 2.
 
-_basic_replies = [
-  ["READY", "\r\nREADY\r\n", False],
-  ["NEW OR OLD", "NEW OR OLD--$", False],
-  ["FILENAME", "FILE NAME--$", False],
-  ["BAD FILE", "BAD FILE$", False],
-  ["ME", "ME", False],
-  ["3 READY", "\s+3\s+READY\r\n", False],
+_basic_replies:list[tuple[str, str, bool]] = [
+  ("READY", r"\r\nREADY\r\n", False),
+  ("NEW OR OLD", r"NEW OR OLD--$", False),
+  ("FILENAME", r"FILE NAME--$", False),
+  ("BAD FILE", r"BAD FILE$", False),
+  ("ME", r"ME", False),
+  ("3 READY", r"\s+3\s+READY\r\n", False),
   ]
 
 import argparse
@@ -58,19 +58,19 @@ def main ():
   # This should always succeed, but it's good form to catch
   # any failure to start SIMH.
   try:
-    s = simh (dirs.build, True)
+    s = Simh (dirs.build, True)
   except (RuntimeError) as e:
-    print("Could not start simulator: " + e.message + '!')
+    print("Could not start simulator: " + e.message + '!') # type: ignore
     sys.exit (1)
 
   # If the verbose argument was set, send log output from SIMH
   # to the standard output.
-  if args.verbose: s.set_logfile (os.fdopen (sys.stdout.fileno (), 'wb', 0))
+  if args.verbose: s.set_logfile (os.fdopen (sys.stdout.fileno (), 'w', 0))
 
-  # Create our os8script object, that contains our SIMH object.
+  # Create our OS8Script object, that contains our SIMH object.
   # Passing in the verbose flag from args, empty enable and disable arrays,
   # and set debug false.
-  os8 = os8script (s, [], [], verbose=args.verbose, debug=False)
+  os8 = OS8Script (s, [], [], verbose=args.verbose, debug=False)
 
   # Intern our replies array called "basic" in the replies nand replies_rex
   # arrays within the os8 object.
@@ -88,10 +88,10 @@ def main ():
   # Perform once-only boot success check and run BASIC.
   # Use our replies_rex array, "basic"
   # Quit cleanly with status 1 if running BASIC fails.
-  reply = os8.check_and_run ("demo", "R BASIC", "", os8.replies_rex["basic"])
+  reply = os8.check_and_run ("demo", "R BASIC", None, os8.replies_rex["basic"])
   if reply == -1:
     print ("OS/8 isn't running! Fatal error!")
-    os8.exit_command("1", "")
+    os8.exit_command("1", None)
 
   # To make code cleaner, we have a quit_now flag.
   quit_now = False
@@ -125,13 +125,13 @@ def main ():
     if quit_now:
       if args.verbose: print ("Sending ^C")
       os8.simh.os8_send_ctrl ('c')
-      reply = os8.simh._child.expect(os8.replies_rex["basic"])
+      reply = os8.simh.child.expect(os8.replies_rex["basic"]) # type: ignore
     else:
-      reply = os8.simh.os8_cmd (send_str, os8.replies_rex["basic"])
+      reply = os8.simh.os8_cmd (send_str, os8.replies_rex["basic"]) # type: ignore
     # Eventually we get our monitor prompt and exit the loop.
     mon = os8.simh.test_result(reply, "Monitor Prompt", os8.replies["basic"], "")
 
   # Clean up temporaries and exit with success status 0.
-  os8.exit_command("0", "")
+  os8.exit_command("0", None)
 
 if __name__ == "__main__": main()
