@@ -358,7 +358,7 @@ class OS8Script:
     ("RELATIVE BLOCK", "RELATIVE BLOCK", False),
     ("USER ERROR", "USER ERROR", False),
   ]
-
+  
 
   #### intern_replies ##############################################################
   # Teach the OS8Script object about another set of replies.
@@ -374,6 +374,7 @@ class OS8Script:
     for item in self.replies[name]:
       self.replies_rex[name].append(re.compile(item[1]))
     return True
+
 
   def __init__ (self, simh:Simh, enabled_options:list[str], disabled_options:list[str], verbose:bool=False, debug:bool=True):
     self.lang_version = LANG_VERSION
@@ -405,6 +406,33 @@ class OS8Script:
     self.intern_replies("build", self._build_rep_adds, True)
     self.intern_replies("pal8", self._pal8_rep_adds, True)
     self.intern_replies("ocomp", self._ocomp_rep_adds, True)
+    
+    # Create the dict that enables us to dispatch our commands
+    
+    self.all_commands:dict[str,Callable[[str, typing.TextIO],str]] = {
+      "mount": self.mount_command,
+      "boot": self.boot_command,
+      "os8": self.os8_command,
+      "ocomp": self.ocomp_command,
+      "pal8": self.pal8_command,
+      "include": self.include_command,
+      "begin": self.begin_command,
+      "end": self.end_command,
+      "exit": self.exit_command,
+      "print": self.print_command,
+      "umount": self.umount_command,
+      "simh": self.simh_command,
+      "configure": self.configure_command,
+      "enable": self.enable_option_command,
+      "disable": self.disable_option_command,
+      "cpto": self.cpto_command,
+      "cpfrom": self.cpfrom_command,
+      "copy": self.copy_command,
+      "resume": self.resume_command,
+      "restart": self.restart_command,
+      "patch": self.patch_command
+      }
+
 
   #### path_expand #######################################################
   # Simple minded variable substitution in a path.
@@ -583,6 +611,7 @@ class OS8Script:
     m = re.match(_end_en_dis_comm_re, retval)
     if m != None:
       rest = m.group(2)
+      if rest == None: rest = ""
       if self.verbose:
         print("Line " + str(self.line_ct_stack[0]) + ": end rest = " + rest)
       if (rest == None or rest == ""):
@@ -755,10 +784,13 @@ class OS8Script:
     m = re.match(_from_to_re_1, line)
     if m != None:
       # Yes.  Expand Source first.
-      path = self.path_expand(m.group(1))
+      second = m.group(1)
+      if second == None: second = ""
+      path = self.path_expand(second)
       if path == "":
         print("Ignoring: \n\tcpto " + line)
         return "fail"
+      # We could guard m.group(2) == None
       self.simh.os8_pip_to (path, "DSK:", m.group(2))
     else:
       # Is this normal case of source, dest, with possibly empty option?
@@ -767,12 +799,15 @@ class OS8Script:
         print("Could not parse cpto command at line " + \
           str(self.line_ct_stack[0]) + ".")
         return "fail"
-      path = self.path_expand(m.group(1))
+      second = m.group(1)
+      if second == None: second = ""
+      path = self.path_expand(second)
       if path == "":
         print("Ignoring: \n\tcpto " + line)
         return "fail"
       option = m.group(4)
       if option == None: option = ""
+      # We could guard m.group(2) == None
       self.simh.os8_pip_to (path, m.group(2), option, self.debug)
     return "success"
 
@@ -937,6 +972,7 @@ class OS8Script:
 
   #### _command ###########################################
   # 
+  # Stub template for creating more commands.
 
   def _command (self, line:str, script_file:typing.TextIO) -> str:
     return "success"
@@ -988,31 +1024,6 @@ class OS8Script:
     return self.run_script_handle(script_file, script_path)
     
   def run_script_handle (self, script_file:typing.TextIO, script_path:str) ->str:
-  # Strings, regexps, and command arrays used by run_system
-    commands:dict[str,Callable[[str, typing.TextIO],str]] = {
-      "mount": self.mount_command,
-      "boot": self.boot_command,
-      "os8": self.os8_command,
-      "ocomp": self.ocomp_command,
-      "pal8": self.pal8_command,
-      "include": self.include_command,
-      "begin": self.begin_command,
-      "end": self.end_command,
-      "exit": self.exit_command,
-      "print": self.print_command,
-      "umount": self.umount_command,
-      "simh": self.simh_command,
-      "configure": self.configure_command,
-      "enable": self.enable_option_command,
-      "disable": self.disable_option_command,
-      "cpto": self.cpto_command,
-      "cpfrom": self.cpfrom_command,
-      "copy": self.copy_command,
-      "resume": self.resume_command,
-      "restart": self.restart_command,
-      "patch": self.patch_command
-      }
-  
     # Every time we start a new script
     # We append a new line number count of 0
     # onto our line_ct_stack
@@ -1030,15 +1041,22 @@ class OS8Script:
           str(self.line_ct_stack[0]) + ": " + line)
         continue
   
-      if m.group(1) not in commands:
+      if m.group(1) == None:
+        print ("Mal-formed command. No command name parsed at line " + \
+          str(self.line_ct_stack[0]))
+        continue
+
+      comm_name = m.group(1)
+      if comm_name == None: comm_name = ""
+      if comm_name not in self.all_commands:
         print("Unrecognized script command at line " + \
-          str(self.line_ct_stack[0]) + ": " + m.group(1))
+          str(self.line_ct_stack[0]) + ": " + comm_name)
         continue
   
       # print("arg: " + m.group(3))
       if m.group(3) == None: rest = ""
       else: rest = m.group(3)
-      retval = commands[m.group(1)](rest, script_file)
+      retval = self.all_commands[comm_name](rest, script_file)
       if retval == "die":
         print("\nFatal error encountered in " + script_path + \
           " at line " +  str(self.line_ct_stack[0]) + ":")
@@ -1375,13 +1393,15 @@ class OS8Script:
   
   def mount_command (self, line:str, script_file:typing.Union[None,typing.TextIO]) -> str:
     m = re.match(_mount_re, line)
-    if m == None:
+    if m == None or m.group(1) == None:
       print("At line " + str(self.line_ct_stack[0]) + \
         ", could not parse mount.  Ignoring: {" + line + "}.")
       return "die"
     simh_dev = m.group(1)
     unit = m.group(2)
+    if unit == None: unit = ""
     rest = m.group(3)
+    if rest == None: rest = ""
     parts = rest.split()
     if len(parts) == 0:
       print("At line " + str(self.line_ct_stack[0]) + \
@@ -1756,7 +1776,7 @@ class OS8Script:
       if line == "": continue
   
       m = re.match(_comm_re, line)
-      if m == None:
+      if m == None or m.group(1) == None:
         print("Ignoring mal-formed build sub-command at line " + \
           str(self.line_ct_stack[0]) + ": " + line)
         continue
