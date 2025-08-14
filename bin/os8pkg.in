@@ -103,16 +103,17 @@ _expandable_re = re.compile (r"^((?:[^/]*/)*)(([^\.]*)(\.pspec)?)$")
 _pspec_strip_re = re.compile(r"^(\S*)\.pspec$")
 
 # Commands and their help strings.
-_command_set = [["deps", "Create .mk format dependency file from inputs"],
-                ["include", "Create an include script from selected scripts"],
-                ["install", "Install pspec outputs on the target image file"],
-                ["build", "Run package builder"],
-                ["all", "Perform all of the above."],
-                ["uninstall", "Delete pspec outputs and cleanups from the target image file"],
-                ["conflicts", "Report outputs that exist in multiple pspec files"],
-                ["format", "Display the output format for given package names"],
-                ["verify", "Verify the fidelity of packages installed on the target image file"],
-               ]
+_command_set = [
+  ["deps", "Create .mk format dependency file from inputs"],
+  ["include", "Create an include script from selected scripts"],
+  ["install", "Install pspec outputs on the target image file"],
+  ["build", "Run package builder"],
+  ["all", "Perform all of the above."],
+  ["uninstall", "Delete pspec outputs and cleanups from the target image file"],
+  ["conflicts", "Report outputs that exist in multiple pspec files"],
+  ["format", "Display the output format for given package names"],
+  ["verify", "Verify the fidelity of packages installed on the target image file"],
+]
 
 
 #### abort_prog ########################################################
