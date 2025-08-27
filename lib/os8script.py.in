@@ -945,6 +945,9 @@ class OS8Script:
          status = int(m.group(2))
       else:
         status = 0
+    else:
+      # Failure to parse status. Give it -1
+      status = -1
     for filename in self.scratch_list:
       if self.verbose: print("Deleting scratch_copy: " + filename)
       os.remove(filename)
@@ -953,8 +956,8 @@ class OS8Script:
     self.simh.child.sendline("quit")
 
     if self.verbose:
-      print("Calling sys.exit (" +  str(status) + ") at line: " + str(self.line_ct_stack[0]) + ".") # type: ignore
-    sys.exit(status) # type: ignore
+      print("Calling sys.exit (" +  str(status) + ") at line: " + str(self.line_ct_stack[0]) + ".")
+    sys.exit(status)
 
 
   #### print_command ###############################################
@@ -1189,6 +1192,14 @@ class OS8Script:
         return futil_specials[fcom](line)
 
 
+  #### null_parser #####################################################
+  #
+  # Safety: guard against failure to obtain a command parser.
+  
+  def null_parser (self, line:str) -> str:
+    return ""
+  
+  
   #### run_patch_file ##################################################
   
   def run_patch_file (self, pathname:str, line:str, script_file:typing.TextIO) -> str:
@@ -1215,6 +1226,7 @@ class OS8Script:
     allowed_commands = ["ODT", "R", "GET", "GE",  "SAVE", "SA"]
     
     inside_a_command = False
+    the_command_parser = self.null_parser
     
     # Any os8-run command may be called after a simh command that left us
     # in simh context. Check to see if we need to restart OS/8.
@@ -1227,7 +1239,7 @@ class OS8Script:
       if line == "": continue
       elif line[0] == '#': continue     # Ignore Comments
       elif inside_a_command:
-        retval = the_command_parser (line) # type: ignore
+        retval = the_command_parser (line)
         if retval == "break":
           inside_a_command = False
           self.simh.os8_ctrl_c (caller="run_patch_file")
@@ -1644,7 +1656,7 @@ class OS8Script:
       reply = self.simh.child.expect(self.replies_rex["pal8"]) # type: ignore
       mon = self.simh.test_result(reply, "Monitor Prompt", self.replies["pal8"], "")
     if err_count > 0 or err_string != "":
-      print ("PAL8 Error: \n\t" + executed_line) # type: ignore
+      print ("PAL8 Error: \n\t" + executed_line)
       print (err_string)
       return "fail"
     return "success"

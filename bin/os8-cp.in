@@ -103,246 +103,6 @@ _option_to_pip = dict(zip(
 # No whitespace in the string.
 _expandable_re = re.compile (r"^\$([^/\s]+)/(\S*)$")
 
-
-#### abort_prog ########################################################
-# Print err_string and exit with -1 return status.
-
-def abort_prog (err_str:str) -> typing.NoReturn:
-  print("Abort: " + err_str)
-  sys.exit(-1)
-
-
-#### parse_attach ######################################################
-# Parser for OS/8 attach spec.
-
-def parse_attach (action_plan:dict[str,typing.Union[list[str],list[list[str]]]], match:typing.Match[str], imagename:str):
-  if match.group(2) == None or match.group(2) == "":
-    abort_prog ("Need unit number for: " + match.group(1) + ".") # type: ignore
-
-  image_spec:list[str] = [match.group(1), match.group(2), imagename]
-  if match.group(3) == 's': 
-    if action_plan ["sys"] != []:
-      print("Already specified system device. Ignoring sys mount of: " + imagename)
-    else:
-      action_plan["sys"] = image_spec
-  else:
-    action_plan["mount"].append(image_spec) # type: ignore
-
-
-#### path_expand #######################################################
-# Originally developed in os8script.py, but useful here too.
-#
-# Simple minded variable substitution in a path.
-# A path beginning with a dollar sign parses the characters between
-# the dollar sign and the first slash seen becomes a name to
-# expand with a couple local names: $home and the anchor directories
-# defined in lib/pidp8i/dirs.py.
-# We abort if the path expansion fails.
-
-def path_expand (path:str) -> str:
-  m = re.match(_expandable_re, path)
-  if m == None: return path
-  var = m.group(1)
-
-  val = getattr (dirs, var, None)
-  if val != None:
-    return os.path.join(val,m.group(2))
-  else:
-    abort_prog ("{$" + var + "} is not a valid path expansion in " + path)
- 
-
-  
-#### parse_action_file #################################################
-#
-# This option allows creation of the action_plan from a file
-# instead of by indivitual arguments.  Think of it as a batch mode.
-#
-# Figuring out how to mix command lines args and the action_file
-# would be tricky since the args are globbed, analyzed and then
-# turned into an action plan.
-#
-# For now, the action file REPLACES the action plan of any other
-# command line arguments before --action-file, and no other
-# command line arguments are bothered with.
-#
-# The action file is 3 columns separated by one or more whitepace chars.
-#
-# If the first column is "att" it's an attach command
-# and is parsed the same way as the attach args are parsed
-# (Except we don't have a dash.)
-#
-# Otherwise the 3 columns are:
-#
-# option     source   destination
-#
-# option is one of the valid OS/8 file options:
-# a, b, i, y, z
-#
-# Example:
-#
-# att rk0sbootdisk.rk05
-# att td0 boing.tu56
-# a pidp8i.in DTA0:
-# b ac-mq-blinker.pal.pt DTA0:
-#
-# A dollar sign appearing in a POSIX pathname is expanded with substitutions
-# from dirs.py.
-
-def parse_action_file(fname:str) -> dict[str,typing.Union[list[str], list[list[str]]]]:
-  try:
-    manifest = open(fname, "r")
-  except IOError:
-    print(fname + " not found. Skipping.")
-    return {}
-
-  ioline_re = re.compile(r"(\S+)\s+(\S+)\s+(\S+)")
-
-  action_plan:dict[str,typing.Union[list[str], list[list[str]]]] = {}
-  action_plan["sys"] = []
-  action_plan["mount"] = []
-  action_plan["copy"] = []
-
-  for line in manifest:
-    ioline = line.strip()
-    if debug_arg: print("parse_action_file: ioline: " + ioline)
-    if ioline == "": continue
-    if ioline[0] == '#': continue                  # Allow comments
-
-    m=re.match(ioline_re, ioline)
-    if m== None: 
-      print("Ignoring line: " + ioline)
-      continue
-
-    option = m.group(1)
-    if option == None: option = ""
-    source = m.group(2)
-    destination = m.group(3)
-    
-    if option == "att":
-      m = re.match(_dev_actfile_re, source)
-      if m == None:
-        abort_prog ("Could not parse attach spec: " + source)
-      parse_attach (action_plan, m, path_expand(destination))
-    else:
-      if len(option) != 1:
-        print("Format options are only 1 letter in size. " + \
-                "Ignoring line: " + ioline)
-      elif option[0] not in _valid_pip_options:
-        print("Unrecognize option in line: " + ioline)
-      elif source == None:
-        print("Null value of source. Ignoring line: " + ioline)
-      elif destination == None:
-        print("Null value of destination. Ignoring line: " + ioline)
-      else:
-        append_copy(action_plan, option, source, destination)
-
-  return action_plan
-
-
-#### is_directory ######################################################
-#
-# Returns True if the passed path looks like a directory.
-#
-# This is used at a level where we may still be unsure whether the given
-# path refers to something on the OS/8 or the host side, so we first
-# determine whether the path looks like an OS/8 or host-side path.  If
-# it looks like an OS/8 path, we consider it a "directory" if it names a
-# device name, lacking a file name part after it.  Otherwise, we use the
-# local OS's "is a directory" path check.
-
-def is_directory(path:str) -> bool:
-  if debug_arg: print("is_directory (" + path + ")")
-  m = re.match(_os8_file_re, path)
-  if m != None:
-    if debug_arg: print("OS/8 Match: DEV: " + m.group(1) + ", File: " + str(m.group(2)))
-    if m.group(2) == None or m.group(2) == "": 
-      return True     # Just a device so yes it's a directory.
-    else: return False
-  if has_os8_wildcards(path):
-    if debug_arg: print("Has wildcards.")
-    return False
-  return os.path.isdir(path)
-
-
-#### has_os8_wildcards #################################################
-# Returns True if the passed file name has OS/8 style wildcards.
-
-def has_os8_wildcards (filename:str) -> bool:
-  os8_wild_cards = "*?"
-  for char in os8_wild_cards:
-    if char in filename: return True
-  return False
-
-
-#### file_list_from_expect #############################################
-# Given a block of text output by the Python Expect module used by class
-# Simh, parse it with the assumption that it contains OS/8 DIR output.
-
-def file_list_from_expect(before:str) -> list[str]:
-  file_list:list[str] = []
-  lines = before.split("\r")
-  for line in lines[1:]:    # First line is our command. Skip it.
-    line = line.strip()
-    if line == "": continue
-    m = re.match(r"(\S+)\s*\.(\S+)", line)
-    if m == None: continue
-    # if debug_arg: print("file_list_from_expect: group 1: " + m.group(1) + ", group 2: " + m.group(2))
-    fname = m.group(1) + "." + m.group(2)
-    file_list.append(fname)
-  return file_list
-
-
-#### append_copy #######################################################
-# Append a copy control array to the action_plan
-
-def append_copy(action_plan:dict[str,typing.Union[list[str],list[list[str]]]], mode:str, source:str, destination:str):
-  copy_type = ""
-  if ":" in source:
-    copy_type = "from"
-    if "/" in source:
-      abort_prog ("append_copy, out: Illegal OS/8 file spec containing a slash:" + source)
-    source = source.upper()
-  else: source = path_expand(source)
-
-  if ":" in destination:
-    if copy_type == "from":
-      copy_type = "within"
-    else:
-      copy_type = "into"
-    if "/" in destination:
-      print("append_copy, into: Illegal OS/8 file spec containing " + \
-            "a slash:" + destination)
-      sys.exit(-1)
-    destination = destination.upper()
-    
-    if copy_type == "": # type: ignore
-      abort_prog ("append_copy: No OS/8 file spec found with source: " + source + ", destination: " + destination)
-  else: destination = path_expand(destination)
-
-  copyspec = [mode, source, destination, copy_type]
-  action_plan["copy"].append (copyspec) # type: ignore
-  
-
-#### parse_args ########################################################
-#
-# Builds the action plan from the command line arguments and executes it
-#
-# Note that if we specify the --action-file, the
-# contents of that file REPLACE any command line arguments.
-#
-# An element of the action_plan["copy"] array is itself an array
-# that names a file format, a source, a destination, and operation type.
-#
-#    [<format>, <source>, <destination>, <type>]
-#
-# type is one of:
-#      "from" if we are transferring *from* OS/8 to POSIX
-#      "to"   if we are transferring *to* OS/8 to POSIX
-#      "on"   if we are transferring files within -- *on* OS/8
-#
-# The source and destination file specifications are interpreted as in
-# the USAGE message below.  (Look for "colon".)
-
 TERSE_USAGE = 'usage: ' + os.path.basename (__file__) + \
               " [-dhvq] [-<dev><unit>[s] image] ... [[-abiyz] <src>] ... <dest>\n" + \
               "       " + os.path.basename (__file__) + " [-dhvq] [--action-file action-file]" + \
@@ -485,16 +245,282 @@ verbose_usage = TERSE_USAGE + """
     Give -v to enable verbose status reporting.
 """
 
-def parse_args () -> dict[str,typing.Union[list[str],list[list[str]]]]:
+
+#### ActionPlan ########################################################
+#
+# An ActionPlan describes the sequence of mounts and copies to perform
+# based on either an action file, or command line arguments.
+#
+# One initial action, "sys" that defines the system image to attach and boot.
+# Then "mount" lists any other device files to attach.
+# Finally the "copy" actions to perform amongst the mounted devices.
+#
+# Each element of the copy array names
+# a file format option, a source, a destination, and operation type.
+#
+#    [<option>, <source>, <destination>, <type>]
+#
+# option -- the transfer format comes from the OS/8 PIP options:
+# a, b, i, y, or z  (See also the _pip_option array above.)
+#
+# type is one of:
+#      "from" if we are transferring *from* OS/8 to POSIX
+#      "to"   if we are transferring *to* OS/8 to POSIX
+#      "on"   if we are transferring files within -- *on* OS/8
+#
+# The source and destination file specifications are interpreted as in
+# the USAGE message above.  (Look for "colon".)
+#
+# The file specifications for the copy operations can get pretty complicated
+# because we do globbing and variable substitutionon the POSIX paths,
+# and may do wild carding on the OS/8 filespecs.
+
+class ActionPlan(typing.TypedDict, total=True):
+  sys: list[str]
+  mount: list[list[str]]
+  copy: list[list[str]]
+
+def empty_action_plan() -> ActionPlan:
+    return {
+        "sys": [],      
+        "mount": [],
+        "copy": []
+    }
+    
+def is_empty_action_plan(plan: ActionPlan) -> bool:
+    return all(not plan[key] for key in ("mount", "sys", "copy"))
+
+
+#### parse_attach ######################################################
+# Parser for OS/8 attach spec.
+
+def parse_attach (action_plan:ActionPlan, match:typing.Match[str], imagename:str):
+  if match.group(2) == None or match.group(2) == "":
+    abort_prog ("Need unit number for: " + match.group(1) + ".")
+
+  image_spec:list[str] = [match.group(1), match.group(2), imagename]
+  if match.group(3) == 's': 
+    if action_plan ["sys"] != []:
+      print("Already specified system device. Ignoring sys mount of: " + imagename)
+    else:
+      action_plan["sys"] = image_spec
+  else:
+    action_plan["mount"].append(image_spec)
+
+
+#### abort_prog ########################################################
+# Print err_string and exit with -1 return status.
+
+def abort_prog (err_str:str) -> typing.NoReturn:
+  print("Abort: " + err_str)
+  sys.exit(-1)
+
+
+#### path_expand #######################################################
+# Originally developed in os8script.py, but useful here too.
+#
+# Simple minded variable substitution in a path.
+# A path beginning with a dollar sign parses the characters between
+# the dollar sign and the first slash seen becomes a name to
+# expand with a couple local names: $home and the anchor directories
+# defined in lib/pidp8i/dirs.py.
+# We abort if the path expansion fails.
+
+def path_expand (path:str) -> str:
+  m = re.match(_expandable_re, path)
+  if m == None: return path
+  var = m.group(1)
+
+  val = getattr (dirs, var, None)
+  if val != None:
+    return os.path.join(val,m.group(2))
+  else:
+    abort_prog ("{$" + var + "} is not a valid path expansion in " + path)
+ 
+ 
+#### parse_action_file #################################################
+#
+# This option allows creation of the action_plan from a file
+# instead of by indivitual arguments.  Think of it as a batch mode.
+#
+# Figuring out how to mix command lines args and the action_file
+# would be tricky since the args are globbed, analyzed and then
+# turned into an action plan.
+#
+# For now, the action file REPLACES the action plan of any other
+# command line arguments before --action-file, and no other
+# command line arguments are bothered with.
+#
+# The action file is 3 columns separated by one or more whitepace chars.
+#
+# If the first column is "att" it's an attach command
+# and is parsed the same way as the attach args are parsed
+# (Except we don't have a dash.)
+#
+# Otherwise the 3 columns are:
+#
+# option     source   destination
+#
+# option is one of the valid OS/8 file options:
+# a, b, i, y, z
+#
+# Example:
+#
+# att rk0s bootdisk.rk05
+# att td0 boing.tu56
+# a pidp8i.in DTA0:
+# b ac-mq-blinker.pal.pt DTA0:
+#
+# A dollar sign appearing in a POSIX pathname is expanded with substitutions
+# from dirs.py.
+
+def parse_action_file(fname:str) -> ActionPlan:
+  try:
+    manifest = open(fname, "r")
+  except IOError:
+    print(fname + " not found. Skipping.")
+    return empty_action_plan()
+
+  ioline_re = re.compile(r"(\S+)\s+(\S+)\s+(\S+)")
+
+  action_plan: ActionPlan = empty_action_plan()
+
+  for line in manifest:
+    ioline = line.strip()
+    if debug_arg: print("parse_action_file: ioline: " + ioline)
+    if ioline == "": continue
+    if ioline[0] == '#': continue                  # Allow comments
+
+    m=re.match(ioline_re, ioline)
+    if m== None: 
+      print("Ignoring line: " + ioline)
+      continue
+
+    option = m.group(1)
+    if option == None: option = ""
+    source = m.group(2)
+    destination = m.group(3)
+    
+    if option == "att":
+      m = re.match(_dev_actfile_re, source)
+      if m == None:
+        abort_prog ("Could not parse attach spec: " + source)
+      parse_attach (action_plan, m, path_expand(destination))
+    else:
+      if len(option) != 1:
+        print("Format options are only 1 letter in size. " + \
+                "Ignoring line: " + ioline)
+      elif option[0] not in _valid_pip_options:
+        print("Unrecognize option in line: " + ioline)
+      elif source == None:
+        print("Null value of source. Ignoring line: " + ioline)
+      elif destination == None:
+        print("Null value of destination. Ignoring line: " + ioline)
+      else:
+        append_copy(action_plan, option, source, destination)
+
+  return action_plan
+
+
+#### is_directory ######################################################
+#
+# Returns True if the passed path looks like a directory.
+#
+# This is used at a level where we may still be unsure whether the given
+# path refers to something on the OS/8 or the host side, so we first
+# determine whether the path looks like an OS/8 or host-side path.  If
+# it looks like an OS/8 path, we consider it a "directory" if it names a
+# device name, lacking a file name part after it.  Otherwise, we use the
+# local OS's "is a directory" path check.
+
+def is_directory(path:str) -> bool:
+  if debug_arg: print("is_directory (" + path + ")")
+  m = re.match(_os8_file_re, path)
+  if m != None:
+    if debug_arg: print("OS/8 Match: DEV: " + m.group(1) + ", File: " + str(m.group(2)))
+    if m.group(2) == None or m.group(2) == "": 
+      return True     # Just a device so yes it's a directory.
+    else: return False
+  if has_os8_wildcards(path):
+    if debug_arg: print("Has wildcards.")
+    return False
+  return os.path.isdir(path)
+
+
+#### has_os8_wildcards #################################################
+# Returns True if the passed file name has OS/8 style wildcards.
+
+def has_os8_wildcards (filename:str) -> bool:
+  os8_wild_cards = "*?"
+  for char in os8_wild_cards:
+    if char in filename: return True
+  return False
+
+
+#### file_list_from_expect #############################################
+# Given a block of text output by the Python Expect module used by class
+# Simh, parse it with the assumption that it contains OS/8 DIR output.
+
+def file_list_from_expect(before:str) -> list[str]:
+  file_list:list[str] = []
+  lines = before.split("\r")
+  for line in lines[1:]:    # First line is our command. Skip it.
+    line = line.strip()
+    if line == "": continue
+    m = re.match(r"(\S+)\s*\.(\S+)", line)
+    if m == None: continue
+    # if debug_arg: print("file_list_from_expect: group 1: " + m.group(1) + ", group 2: " + m.group(2))
+    fname = m.group(1) + "." + m.group(2)
+    file_list.append(fname)
+  return file_list
+
+
+#### append_copy #######################################################
+# Append a copy control array to the action_plan
+
+def append_copy(action_plan:ActionPlan, mode:str, source:str, destination:str):
+  copy_type = ""
+  if ":" in source:
+    copy_type = "from"
+    if "/" in source:
+      abort_prog ("append_copy, out: Illegal OS/8 file spec containing a slash:" + source)
+    source = source.upper()
+  else: source = path_expand(source)
+
+  if ":" in destination:
+    if copy_type == "from":
+      copy_type = "within"
+    else:
+      copy_type = "into"
+    if "/" in destination:
+      print("append_copy, into: Illegal OS/8 file spec containing " + \
+            "a slash:" + destination)
+      sys.exit(-1)
+    destination = destination.upper()
+    
+    if copy_type == "": # type: ignore
+      abort_prog ("append_copy: No OS/8 file spec found with source: " + source + ", destination: " + destination)
+  else: destination = path_expand(destination)
+
+  copyspec = [mode, source, destination, copy_type]
+  action_plan["copy"].append (copyspec)
+  
+
+#### parse_args ########################################################
+#
+# Builds the action plan from the command line arguments and executes it
+#
+# Note that if we specify the --action-file, the
+# contents of that file REPLACE any command line arguments.
+#
+
+def parse_args () -> ActionPlan:
   global debug_arg
   global verbose_arg
   global quiet_arg
 
-  action_plan:dict[str,typing.Union[list[str],list[list[str]]]] = {}
-  action_plan["sys"] = []
-  action_plan["mount"] = []
-  action_plan["copy"] = []
-
+  action_plan:ActionPlan = empty_action_plan()
+  
   idx = 1
   numargs = len(sys.argv)
 
@@ -597,7 +623,7 @@ def parse_args () -> dict[str,typing.Union[list[str],list[list[str]]]]:
           else:
             file_and_mode_list.append([mode_opt, destination])
             destination = arg
-            if debug_arg: print("Appending destination to list. New file is: " + new_file) # type: ignore
+            if debug_arg: print("Appending destination to list. New file is: " + destination)
           filespec_seen += 1
 
     idx +=1        # Bottom of the while loop. Increment.
@@ -644,7 +670,7 @@ def parse_args () -> dict[str,typing.Union[list[str],list[list[str]]]]:
 def main ():
 
   action_plan = parse_args()
-  if action_plan == {}:
+  if is_empty_action_plan(action_plan):
     abort_prog ("No action plan was parsed.")
   if debug_arg: print(str(action_plan))
 
@@ -655,19 +681,19 @@ def main ():
     print("Could not start simulator: " + e.message + '!') # type: ignore
     exit (1)
   # s.set_logfile (os.fdopen (sys.stdout.fileno (), 'w', 0))
-  s.set_logfile (open ("logfile.txt", 'w')) # type: ignore
+  s.set_logfile (open ("logfile.txt", 'w'))
   if verbose_arg: s.verbose = True
   
   # Perform sys attach
   att_spec = action_plan["sys"]
   if att_spec == []: att_spec = _default_att_spec
-  simh_boot_dev = att_spec[0] + att_spec[1]     # type: ignore # Compose simh dev from name and unit.
+  simh_boot_dev = att_spec[0] + att_spec[1]     # Compose simh dev from name and unit.
   imagename = att_spec[2]
-  if not os.path.exists (imagename): # type: ignore
-    abort_prog ("Requested boot image file: " + imagename + " not found.") # type: ignore
+  if not os.path.exists (imagename):
+    abort_prog ("Requested boot image file: " + imagename + " not found.")
   if verbose_arg or debug_arg:
-    print("Attaching " + simh_boot_dev + " to " + imagename) # type: ignore
-  s.simh_cmd ("att " + simh_boot_dev + " " + imagename, debug=debug_arg) # type: ignore
+    print("Attaching " + simh_boot_dev + " to " + imagename)
+  s.simh_cmd ("att " + simh_boot_dev + " " + imagename, debug=debug_arg)
 
   images_to_zero:list[list[str]] = []
   
@@ -682,14 +708,14 @@ def main ():
       if verbose_arg or debug_arg:
         print("Will create a new image file named: " + imagename)
       # Save this att_spec so we can zero it later.
-      images_to_zero.append (att_spec) # type: ignore
+      images_to_zero.append (att_spec)
     if verbose_arg or debug_arg:
       print("Attaching " + simh_dev + " to " + imagename)
     s.simh_cmd ("att " + simh_dev + " " + imagename, debug=debug_arg)
 
-  if verbose_arg or debug_arg: print("Booting " + simh_boot_dev + "...") # type: ignore
+  if verbose_arg or debug_arg: print("Booting " + simh_boot_dev + "...")
   # Confirm successful boot into OS/8. Note we call simh_cmd with _os8_replies!
-  reply = s.simh_cmd ("boot " + simh_boot_dev, s._os8_replies_rex, debug=debug_arg) # type: ignore
+  reply = s.simh_cmd ("boot " + simh_boot_dev, s.os8_replies_rex, debug=debug_arg)
   s.os8_test_result (reply, "Monitor Prompt", "os8-cp")
 
   for att_spec in images_to_zero:
@@ -699,13 +725,13 @@ def main ():
         os8name = os8dev + partition + att_spec[1] + ":"
         if verbose_arg or debug_arg:
           print("Initializing directory of " + os8name + " in " + \
-              imagename) # type: ignore
+              imagename)
         s.os8_cmd ("ZERO " + os8name, debug=debug_arg)
     else:
       os8name = os8dev + att_spec[1] + ":"
       if verbose_arg or debug_arg:
         print("Initializing directory of " + os8name + " in " + \
-            imagename) # type: ignore
+            imagename)
       s.os8_cmd ("ZERO " + os8name, debug=debug_arg)
 
   # Perform copy operations
@@ -739,12 +765,12 @@ def main ():
         # Use OS/8 Direct to enumerate our input files.
         if debug_arg:
           print("Calling OS/8 DIRECT on wild card filespec: " + source)
-        s.os8_cmd ("DIR " + source + "/F=1", r"\d+\s+FREE BLOCKS", debug=debug_arg) # type: ignore
+        s.os8_cmd ("DIR " + source + "/F=1", r"\d+\s+FREE BLOCKS", debug=debug_arg)
         # Now harvest direct output.  One file per line.  Ignore blank lines.
         # Maybe parse the FREE BLOCKS Output.
         # Done when we see a dot.
         # s._child.expect("\d+\s+FREE BLOCKS")
-        files = file_list_from_expect(s.child_before()) # type: ignore
+        files = file_list_from_expect(s.child_before())
 	# Confirm return to monitor after call to DIR command.
         s.os8_cfm_monitor ("os8_cp")  
         for filename in files:
@@ -773,8 +799,8 @@ def main ():
       print("Detaching " + simh_dev)
     s.simh_cmd ("det " + simh_dev, debug=debug_arg)
   if verbose_arg or debug_arg:
-    print("Detaching " + simh_boot_dev) # type: ignore
-  s.simh_cmd ("det " + simh_boot_dev, debug=debug_arg) # type: ignore
+    print("Detaching " + simh_boot_dev)
+  s.simh_cmd ("det " + simh_boot_dev, debug=debug_arg)
 
   # And shut down the simulator.
   if verbose_arg or debug_arg:
