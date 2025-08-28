@@ -79,12 +79,6 @@ def opt_set(en_dis:str, option:str, options_enabled:list[str], options_disabled:
   else: return
 
 
-def add_bool (self, *args, **kwargs): # type: ignore
-  kwargs['action']  = 'store_true'
-  kwargs['default'] = False
-  self.add_argument (*args, **kwargs) # type: ignore
-  
-
 #### parse_args ########################################################
     
 def parse_args (script_files:list[str], options_enabled:list[str], options_disabled:list[str]):
@@ -105,27 +99,27 @@ def parse_args (script_files:list[str], options_enabled:list[str], options_disab
 
   # Add arguments corresponding to --*-os8-* configure script options
   max_obn_len = 0
-  for obn, vals in os8opts.opts.items(): # type: ignore
+  for obn, vals in os8opts.opts.items():
     max_obn_len = max(max_obn_len, len(obn))
-  for obn, vals in os8opts.opts.items(): # type: ignore
+  for obn, vals in os8opts.opts.items():
     if vals[0]:
       # Enable option
       pad_str = (max_obn_len - len (obn)) * " "
-      new_usage = "    " + obn + ": " + pad_str + vals[1] + "\n" # type: ignore
-      disable_usage += new_usage # type: ignore
+      new_usage = "    " + obn + ": " + pad_str + vals[1] + "\n"
+      disable_usage += new_usage 
     else:
       # Disable option
       pad_str = (max_obn_len - len (obn)) * " "
-      new_usage = "    " + obn + ": " + pad_str + vals[1] + "\n" # type: ignore
-      enable_usage += new_usage # type: ignore
+      new_usage = "    " + obn + ": " + pad_str + vals[1] + "\n" 
+      enable_usage += new_usage 
 
   if enable_usage != "":
     usage += "\n  Known enable options: \n"
-    usage += enable_usage # type: ignore
+    usage += enable_usage 
 
   if disable_usage != "":
-    usage += "\n  Known disable options: \n" # type: ignore
-    usage += disable_usage # type: ignore
+    usage += "\n  Known disable options: \n" 
+    usage += disable_usage 
     
   while idx < numargs:
     arg = sys.argv[idx]
@@ -135,7 +129,7 @@ def parse_args (script_files:list[str], options_enabled:list[str], options_disab
     if arg == "-d" or arg == "--debug":
       debug_arg = True
     elif arg == "-h" or arg == "--help":
-      print(usage) # type: ignore
+      print(usage) 
       sys.exit(0)
     elif arg == "-v" or arg == "--verbose":
       verbose_arg = True
@@ -194,7 +188,7 @@ def main ():
   s = Simh (dirs.build, True)
   if verbose_arg: s.verbose = True
   s.set_logfile (open (dirs.log + 'os8-run' + '.log', 'a') \
-      if not very_verbose_arg else os.fdopen (sys.stdout.fileno (), 'w', 0)) # type: ignore
+      if not very_verbose_arg else os.fdopen (sys.stdout.fileno (), 'w', 0)) 
 
   os8 = OS8Script (s, options_enabled, options_disabled, verbose=verbose_arg, debug=debug_arg)
 

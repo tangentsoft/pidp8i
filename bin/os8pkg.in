@@ -319,7 +319,7 @@ def script_install (os8:OS8Script, pspec:dict[str,list[str]], pkg_name:str, args
   if args.dry_run:
     print ("install of " + pkg_name + ":\nmount " + mount_str)      
   else:
-    os8.mount_command (mount_str, None) # type: ignore
+    os8.mount_command (mount_str, None)
 
   for dest in pspec["outputs:"]:
     m = re.match (_output_spec_re, dest)
@@ -447,7 +447,7 @@ def start_os8(targ_path:str, args:argparse.Namespace) -> OS8Script:
 
   if verbose_arg:
     s.verbose = True
-    s.set_logfile (os.fdopen (sys.stdout.fileno (), 'w', 0)) # type: ignore
+    s.set_logfile (os.fdopen (sys.stdout.fileno (), 'w', 0))
 
   os8 = OS8Script (s, [], [], verbose=verbose_arg, debug=args.debug>0)
 
@@ -512,7 +512,7 @@ def verify (os8:OS8Script, pspec:dict[str,list[str]], pkg_name:str, args:argpars
       continue
     input_name = m.group(3) + m.group(4)
     output_name = m.group(1) + m.group(4)
-    if args.debug > 9: print ("\tChecking: " + output_name) # type: ignore
+    if args.debug > 9: print ("\tChecking: " + output_name)
     ocomp_str = "TTY:<" + input_name + "," + output_name
 
     result = os8.ocomp_command (ocomp_str, None)
@@ -580,6 +580,8 @@ def main ():
   once = True
   seen:list[dict[str,str]] = []
   
+  targ_path = "" # Silence "possibly unbound" errors.
+  
   # The pkg_spec from command line may be a package name, or a file path.
   # We need the name, and may or may not get the ".pspec" at the end.
   for pkg_spec in args.packages:
@@ -644,11 +646,11 @@ def main ():
       os8 = start_os8(targ_path, args)
 
     if args.command == "install" or do_all:
-      print ("Installing " + pkg_name + " to " + targ_path + "...") # type: ignore
+      print ("Installing " + pkg_name + " to " + targ_path + "...")
       script_install (os8, pspec, pkg_name, args) # type: ignore
 
     if args.command == "uninstall":
-      print ("Removing " + pkg_name + " from " + targ_path + "...") # type: ignore
+      print ("Removing " + pkg_name + " from " + targ_path + "...") 
       script_delete (os8, pspec, pkg_name, args) # type: ignore
 
     if args.command == "conflicts":
@@ -656,7 +658,7 @@ def main ():
       conflicts (seen, pspec, pkg_name, args)
 
     if args.command == "verify":
-      print ("Verifying package " + pkg_name + " on " + targ_path) # type: ignore
+      print ("Verifying package " + pkg_name + " on " + targ_path) 
       verify (os8, pspec, pkg_name, args) # type: ignore
 
   if args.command == "include" and args.dry_run == False:

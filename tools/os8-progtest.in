@@ -130,7 +130,7 @@ def start_os8(targ_path:str, args:argparse.Namespace) -> OS8Script:
 
   if verbose_arg:
     s.verbose = True
-    s.set_logfile (os.fdopen (sys.stdout.fileno (), 'w', 0)) # type: ignore
+    s.set_logfile (os.fdopen (sys.stdout.fileno (), 'w', 0)) 
 
   os8 = OS8Script (s, [], [], verbose=verbose_arg, debug=args.debug>0)
 
@@ -212,25 +212,28 @@ def main ():
       do_all = False
       test_list = parse_todos (m.group(2), args)
       if args.debug > 0: print ("Test list: " + str(test_list))
+      
+    test_path = ""  # Silence "possibly unbound" warning.
     
     try:
       test_path = src_expand(args, program + ".yml", _default_tests_dir)
       if args.debug > 0: print("Testing: " + program + " with script: " + test_path)
       testfile = open(test_path)
     except IOError:      
-      print ("Tesfile " + test_path + " not found.") # type: ignore
+      print ("Tesfile " + test_path + " not found.") 
       continue
 
     tests = yaml.safe_load(testfile)
 
+    test_list:list[str] = []
+    
     if do_all:
-      test_list:list[str] = []
       for key in tests.keys():
         # Things in the test file that are not tests
         if key in ["config"]: continue
         test_list.append(key)
 
-    for test in test_list: # type: ignore
+    for test in test_list: 
       if test not in tests:
         print (program + " test " + test + " not found.")
         continue
