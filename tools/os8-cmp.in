@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/usr/bin/env @PYCMD@
 # -*- coding: utf-8 -*-
 ########################################################################
 # Compare the files on two OS/8 media images by extracting
@@ -43,11 +43,9 @@ sys.path.insert (0, os.path.dirname (__file__) + '/../lib')
 sys.path.insert (0, os.getcwd () + '/lib')
 
 # Our local modules
-from pidp8i import *
-from simh   import *
-
-# Other global Python modules
-import re
+from pidp8i  import *
+from simh    import *
+from os8util import *
 
 
 #### GLOBALS AND CONSTANTS #############################################
@@ -62,174 +60,44 @@ force_arg = False
 # Default RK05 system image to attach if no sys specified.
 _default_sys_image = "v3d-patched.rk05"
 _default_sys_path = dirs.os8mo + _default_sys_image
-_default_att_spec = {"simh_name": "rk", "unit": "0", "image": _default_sys_path}
-# _default_att_spec = ["rk", "0", _default_sys_path]
+# _default_attach_spec = {"simh_name": "rk", "unit": "0", "image": _default_sys_path}
+_default_attach_spec = ["rk", "0", _default_sys_path]
 
 # Regex for parsing an argument string into a sys device
 _dev_arg_regex_str = r"-(rk|td|dt|rx)(\d?)(s)?"
 _dev_arg_re = re.compile(_dev_arg_regex_str)
-
-# Regex for parsing an action file att string into a sys device.  Note
-# reuse of regex string from above.
-_dev_actfile_regex_str = _dev_arg_regex_str[1:]   # strip -
-_dev_actfile_re = re.compile (_dev_actfile_regex_str)
 
 # Map of SIMH device names to OS/8 device name prefixes.
 _os8_from_simh_dev = {"rk" : "RK", "td" : "DTA", "dt" : "DTA", "rx" : "RX"}
 
 _os8_partitions = {"RK": ["A", "B"]}
 
-# OS/8 file name matching regex
-_os8_file_re = re.compile(r"(\S+):(\S+)?")
-
-# PIP option flags we support and pass thru.  PIP has other options we
-# do not try to map to our program functionality.  The key bit is the
-# _pip_option_info dict.  The various transforms below it prevent both
-# redundant code up here and repeated recomputation below.
-_pip_option_info = {
-    'a': 'ASCII',
-    'b': 'binary',
-    'i': 'image',
-    'y': 'yank system head',
-    'z': 'zero device'
-}
-_valid_pip_options = sorted(_pip_option_info.keys())
-_arg_to_option = dict(zip(
-    [ '-' + opt for opt in _valid_pip_options ],
-    _valid_pip_options
-))
-_option_to_pip = dict(zip(
-    _valid_pip_options,
-    [ '/' + opt.upper() for opt in _valid_pip_options ]
-))
-
-# Matches if the string begins with a dollar sign, and has at least
-# one slash, returning the string between the dollar sign and the
-# first slash in group 1 and the rest in group 2.
-# No whitespace in the string.
-_expandable_re = re.compile (r"^\$([^/\s]+)/(\S*)$")
-
-
-#### abort_prog ########################################################
-# Print err_string and exit with -1 return status.
-
-def abort_prog (err_str:str) -> typing.NoReturn:
-  print("Abort: " + err_str)
-  sys.exit(-1)
-
 
 #### parse_attach ######################################################
 # Parser for OS/8 attach spec.
 
-def parse_attach (action_plan:dict[str,typing.Union[list[str],list[list[str]]]], match:typing.Match[str], imagename:str):
+def parse_attach (action_plan:ActionPlan, match:typing.Match[str], imagename:str):
   if match.group(2) == None or match.group(2) == "":
-    abort_prog ("Need unit number for: " + match.group(1) + ".") # type: ignore
+    abort_prog ("Need unit number for: " + match.group(1) + ".")
 
-  image_spec = {}
-  image_spec["simh_name"] = match.group(1)
-  image_spec["unit"] = match.group(2)
-  image_spec["image"] = imagename
-  if image_spec["simh_name"] not in _os8_from_simh_dev:
-    print ("Unsupported device: " + image_spec["simh_name"]) # type: ignore
+  attach_spec=empty_attach_spec()
+  attach_spec["simh_name"] = match.group(1)
+  attach_spec["unit"] = match.group(2)
+  attach_spec["image"] = imagename
+  if attach_spec["simh_name"] not in _os8_from_simh_dev:
+    print ("Unsupported device: " + attach_spec["simh_name"])
     return
-  image_spec["os8_name"] = _os8_from_simh_dev[image_spec["simh_name"]]
-  image_spec["devices"] = []
-  if image_spec["os8_name"] in _os8_partitions:
-    image_spec["part_count"] = len (_os8_partitions[image_spec["os8_name"]])
-    for partition in _os8_partitions[image_spec["os8_name"]]:
-      image_spec["devices"].append(image_spec["os8_name"] + partition + image_spec["unit"] + ":") # type: ignore
-  else:
-    image_spec["part_count"] = 1
-    image_spec["devices"].append(image_spec["os8_name"] + image_spec["unit"] + ":") # type: ignore
-  # image_spec = [match.group(1), match.group(2), imagename]
+
   if match.group(3) == 's': 
-    if action_plan["sys"] != []:
+    if action_plan["sys"] != empty_attach_spec():
       print("Already specified system device. Ignoring sys mount of: " + imagename)
     else:
-      action_plan["sys"] = image_spec # type: ignore
+      action_plan["sys"] = attach_spec
   else:
-    action_plan["mount"].append(image_spec) # type: ignore
+    action_plan["mount"].append(attach_spec)
 
 
-#### path_expand #######################################################
-# Originally developed in os8script.py, but useful here too.
-#
-# Simple minded variable substitution in a path.
-# A path beginning with a dollar sign parses the characters between
-# the dollar sign and the first slash seen becomes a name to
-# expand with a couple local names: $home and the anchor directories
-# defined in lib/pidp8i/dirs.py.
-# We abort if the path expansion fails.
-
-def path_expand (path:str) -> str:
-  m = re.match(_expandable_re, path)
-  if m == None: return path
-  var = m.group(1)
-
-  val = getattr (dirs, var, None)
-  if val != None:
-    return os.path.join(val,m.group(2))
-  else:
-    abort_prog ("{$" + var + "} is not a valid path expansion in " + path)
- 
-
-  
-
-
-#### is_directory ######################################################
-#
-# Returns True if the passed path looks like a directory.
-#
-# This is used at a level where we may still be unsure whether the given
-# path refers to something on the OS/8 or the host side, so we first
-# determine whether the path looks like an OS/8 or host-side path.  If
-# it looks like an OS/8 path, we consider it a "directory" if it names a
-# device name, lacking a file name part after it.  Otherwise, we use the
-# local OS's "is a directory" path check.
-
-def is_directory(path:str) -> bool:
-  if debug_arg: print("is_directory (" + path + ")")
-  m = re.match(_os8_file_re, path)
-  if m != None:
-    if debug_arg: print("OS/8 Match: DEV: " + m.group(1) + ", File: " + str(m.group(2)))
-    if m.group(2) == None or m.group(2) == "": 
-      return True     # Just a device so yes it's a directory.
-    else: return False
-  if has_os8_wildcards(path):
-    if debug_arg: print("Has wildcards.")
-    return False
-  return os.path.isdir(path)
-
-#### has_os8_wildcards #################################################
-# Returns True if the passed file name has OS/8 style wildcards.
-
-def has_os8_wildcards (filename:str) -> bool:
-  os8_wild_cards = "*?"
-  for char in os8_wild_cards:
-    if char in filename: return True
-  return False
-
-
-
-#### file_list_from_expect #############################################
-# Given a block of text output by the Python Expect module used by class
-# simh, parse it with the assumption that it contains OS/8 DIR output.
-
-def file_list_from_expect(before:str) -> list[str]:
-  file_list:list[str] = []
-  lines = before.split("\r")
-  for line in lines[1:]:    # First line is our command. Skip it.
-    line = line.strip()
-    if line == "": continue
-    m = re.match(r"(\S+)\s*\.(\S+)", line)
-    if m == None: continue
-    # if debug_arg: print("file_list_from_expect: group 1: " + m.group(1) + ", group 2: " + m.group(2))
-    fname = m.group(1) + "." + m.group(2)
-    file_list.append(fname)
-  return file_list
-
-
-#### parse_args ########################################################
+#### Usage strings ####################################################
 #
 # The source and destination file specifications are interpreted as in
 # the USAGE message below.  (Look for "colon".)
@@ -247,7 +115,7 @@ _terse_usage = 'usage: ' + os.path.basename (__file__) + \
 
     Example: 
     """ + \
-      os.path.basename (__file__) + " -rk0s os8v3d-patched.rk05 -dt0 master.tu56 "
+      os.path.basename (__file__) + "  -rk0s bin/ock.rk05 -rk1 bin/v3d.rk05 "
 
 _usage = _terse_usage + """
     To see more detailed documentation specify -v -h
@@ -281,18 +149,15 @@ verbose_arg__usage = _terse_usage + """
 # Determine which images to mount and where.
 # Set any bit-wise arguments seen.
 
-def parse_args() -> dict[str,typing.Union[list[str],list[list[str]]]]:
+def parse_args() -> ActionPlan:
   global debug_arg
   global verbose_arg
   global quiet_arg
   global system_arg
   global force_arg
 
-  action_plan:dict[str,typing.Union[list[str],list[list[str]]]] = {}
-  action_plan["sys"] = []
-  action_plan["mount"] = []
-  action_plan["copy"] = []
-
+  action_plan: ActionPlan = empty_action_plan()
+  
   idx = 1
   numargs = len(sys.argv)
   
@@ -349,12 +214,22 @@ def find_or_mkdir (dirname:str) -> bool:
 
   
 #### extract ##########################################################
-# Extract all files from given device to the given directory
+# Extract all files from given OS/8 device into a directory
+# named from the image name and part of the OS/8 device suffix.
 # using SIMH object, s.
 
-def extract (s:Simh, device:str, directory:str):
-  if verbose_arg or debug_arg:
-    print("Extracting " + device + " into " + directory)
+def extract (s:Simh, device:str, imagename:str):  
+  suffix = device[:-1]
+  directory = os.path.basename(imagename) + "_" + suffix
+  
+  found = find_or_mkdir (directory)
+  if found:
+    print ("Existing extraction found: " + directory)
+    if force_arg:
+      if verbose_arg: print ("Overwrite forced.")
+    else: return    
+  
+  print("Extracting " + device + " into " + directory)
       
   # This will be a "from" type of copy with a source of *.*.
   # Use DIRECT to create list of files.
@@ -392,13 +267,19 @@ def compare (left:str, right:str):
     print ("Calling compare: " + str(compare_args))
   subprocess.call (compare_args, cwd = ".")
   
+def part_count (attach_spec:AttachSpec) -> int:
+  os8_name = _os8_from_simh_dev[attach_spec["simh_name"]]
+  if os8_name in _os8_partitions:
+    return len(_os8_partitions[os8_name])
+  else:
+    return 1    
 
 #### main ##############################################################
 
 def main ():
 
   action_plan = parse_args()
-  if action_plan == {}:
+  if is_empty_action_plan(action_plan):
     abort_prog ("No action plan was parsed.")
   if debug_arg: print(str(action_plan))
 
@@ -414,91 +295,101 @@ def main ():
   
   # Perform sys attach
   att_spec = action_plan["sys"]
-  if att_spec == []: att_spec = _default_att_spec
-  simh_boot_dev = att_spec["simh_name"] + att_spec["unit"]     # type: ignore # Compose simh dev from name and unit.
-  imagename = att_spec["image"] # type: ignore
-  if not os.path.exists (imagename): # type: ignore
-    abort_prog ("Requested boot image file: " + imagename + " not found.") # type: ignore
+  if is_empty_attach_spec(att_spec): att_spec = default_attach_spec()
+  simh_boot_dev = att_spec["simh_name"] + att_spec["unit"]     # Compose simh dev from name and unit.
+  imagename = att_spec["image"]
+  if not os.path.exists (imagename):
+    abort_prog ("Requested boot image file: " + imagename + " not found.")
   if verbose_arg or debug_arg:
-    print("Attaching " + simh_boot_dev + " to " + imagename) # type: ignore
-  s.simh_cmd ("att " + simh_boot_dev + " " + imagename, debug=debug_arg) # type: ignore
+    print("Attaching " + simh_boot_dev + " to " + imagename)
+  s.simh_cmd ("att " + simh_boot_dev + " " + imagename, debug=debug_arg)
 
-  
   # Attach other mounts
   # Create the directories that will catch the extraction.
   # If the directory already exists abort.
   for att_spec in action_plan["mount"]:
-    simh_dev = att_spec["simh_name"] + att_spec["unit"]     # type: ignore # Compose simh dev from name and unit.
-    imagename = att_spec["image"] # type: ignore
-    if os.path.exists (imagename) == False: # type: ignore
-      abort_prog ("Required image " + imagename + " not found.") # type: ignore
+    simh_dev = att_spec["simh_name"] + att_spec["unit"]     # Compose simh dev from name and unit.
+    imagename = att_spec["image"]
+    if os.path.exists (imagename) == False:
+      abort_prog ("Required image " + imagename + " not found.")
     if verbose_arg or debug_arg:
-      print("Attaching " + simh_dev + " to " + imagename) # type: ignore
-    s.simh_cmd ("att " + simh_dev + " " + imagename, debug=debug_arg) # type: ignore
+      print("Attaching " + simh_dev + " to " + imagename)
+    s.simh_cmd ("att " + simh_dev + " " + imagename, debug=debug_arg)
 
   # From here on in, if we only had one mount spec,
   # Compare against the system device, by adding it as a "mount" in action plan.
   if len(action_plan["mount"]) < 2:
-    action_plan["mount"].insert(0, action_plan["sys"]) # type: ignore
+    action_plan["mount"].insert(0, action_plan["sys"])
 
   # Boot.
-  if verbose_arg or debug_arg: print("Booting " + simh_boot_dev + "...") # type: ignore
+  if verbose_arg or debug_arg: print("Booting " + simh_boot_dev + "...")
   # Confirm successful boot into OS/8. Note we call simh_cmd with _os8_replies!
-  reply = s.simh_cmd ("boot " + simh_boot_dev, s._os8_replies_rex, debug=debug_arg) # type: ignore
+  reply = s.simh_cmd ("boot " + simh_boot_dev, s.os8_replies_rex, debug=debug_arg)
   s.os8_test_result (reply, "Monitor Prompt", "os8-cp")
 
   # Perform file extraction from all partitions of all attached images.
-  for att_spec in action_plan["mount"]:
-    for i in range(att_spec["part_count"]): # type: ignore
-      os8dev = att_spec["devices"][i] # type: ignore
-      suffix = os8dev[:-1] # type: ignore
-      att_dir = os.path.basename(att_spec["image"]) + "_" + suffix # type: ignore
-      found = find_or_mkdir (att_dir) # type: ignore
-      if found:
-        print ("Existing extraction found: " + att_dir) # type: ignore
-        if force_arg:
-          if verbose_arg: print ("Overwrite forced.")
-          extract (s, os8dev, att_dir) # type: ignore
-      else:
-        print ("Existing dir not found.")
-        extract (s, os8dev, att_dir) # type: ignore
+  for attach_spec in action_plan["mount"]:
+    os8_name = _os8_from_simh_dev[attach_spec["simh_name"]]
+    if os8_name in _os8_partitions:
+      for partition in _os8_partitions[os8_name]:
+        os8dev = os8_name + partition + attach_spec["unit"] + ":"
+        extract(s, os8dev, attach_spec["image"])
+    else:
+      os8dev = os8_name + attach_spec["unit"] + ":"
+      extract(s, os8dev, attach_spec["image"])
 
   # Detach all mounts and then sys.
   s.esc_to_simh()
-  for att_spec in action_plan["mount"]:
-    simh_dev = att_spec["simh_name"] + att_spec["unit"]     # type: ignore # Compose simh dev from name and unit.
+  for attach_spec in action_plan["mount"]:
+    simh_dev = attach_spec["simh_name"] + attach_spec["unit"]     # Compose simh dev from name and unit.
     if verbose_arg or debug_arg:
-      print("Detaching " + simh_dev) # type: ignore
-    s.simh_cmd ("det " + simh_dev, debug=debug_arg) # type: ignore
+      print("Detaching " + simh_dev)
+    s.simh_cmd ("det " + simh_dev, debug=debug_arg)
   if verbose_arg or debug_arg:
-    print("Detaching " + simh_boot_dev) # type: ignore
-  s.simh_cmd ("det " + simh_boot_dev, debug=debug_arg) # type: ignore
+    print("Detaching " + simh_boot_dev)
+  s.simh_cmd ("det " + simh_boot_dev, debug=debug_arg)
 
   # Perform compare
   # Currently hard coded to work only first 2 Attached filesystems.
   left_spec = action_plan["mount"][0]
+  left_count = part_count(left_spec)
   right_spec = action_plan["mount"][1]
+  right_count = part_count(right_spec)
 
   # For now, we can't cope with comparing different devices
   # To fix this:
   # Confirm that the two devices have comparable partition names/counts.
   # Decide on a mapping between partitions of different counts.
-  if left_spec["part_count"] != right_spec["part_count"]: # type: ignore
+  
+  if left_count != right_count:
     abort_str = "Can only compare devices with same number of partitions.\n\t"
-    abort_str += (left_spec + " with " + str (left_partcount) + " != ") # type: ignore
-    abort_str += (right_spec + " with " + str (right_partcount)) # type: ignore
+    abort_str += (left_spec["image"]+ " with " + str (left_count) + " != ") # type: ignore
+    abort_str += (right_spec["image"] + " with " + str (right_count)) # type: ignore
     
     abort_prog ( abort_str) # type: ignore
 
   # From here, be guided by left partition count.
 
-  for i in range(left_spec["part_count"]): # type: ignore
-    left_suffix = left_spec["devices"][i][:-1] # type: ignore
-    left_dir = os.path.basename(left_spec["image"]) + "_" + left_suffix # type: ignore
-    right_suffix = right_spec["devices"][i][:-1] # type: ignore
-    right_dir = os.path.basename(right_spec["image"]) + "_" + right_suffix # type: ignore
-    if verbose_arg: print ("Compare: " + left_dir + " and  " + right_dir) # type: ignore
-    compare (left_dir, right_dir) # type: ignore
+  os8_name = _os8_from_simh_dev[left_spec["simh_name"]]
+  if os8_name in _os8_partitions:
+    for partition in _os8_partitions[os8_name]:
+      left_dev = os8_name + partition + left_spec["unit"] + ":"
+      left_suffix = left_dev[:-1]
+      left_dir = os.path.basename(left_spec["image"]) + "_" + left_suffix
+      right_dev = os8_name + partition + right_spec["unit"] + ":"
+      right_suffix = right_dev[:-1]
+      right_dir = os.path.basename(right_spec["image"]) + "_" + right_suffix
+      if verbose_arg: print ("Compare: " + left_dir + " and  " + right_dir)
+      compare (left_dir, right_dir)
+  else:
+      left_dev = os8_name  + left_spec["unit"] + ":"
+      left_suffix = left_dev[:-1]
+      left_dir = os.path.basename(left_spec["image"]) + "_" + left_suffix
+      right_dev = os8_name + right_spec["unit"] + ":"
+      right_suffix = right_dev[:-1]
+      right_dir = os.path.basename(right_spec["image"]) + "_" + right_suffix
+      if verbose_arg: print ("Compare: " + left_dir + " and  " + right_dir)
+      compare (left_dir, right_dir)
 
   # And shut down the simulator.
   # Shutting down the simulator exits the program.

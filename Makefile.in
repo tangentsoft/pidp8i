@@ -300,6 +300,7 @@ INFILES = \
 	@srcdir@/etc/sudoers.in \
 	@srcdir@/etc/usb-mount@.service.in \
 	@srcdir@/lib/os8script.py.in \
+	@srcdir@/lib/os8util.py.in \
 	@srcdir@/lib/simh.py.in \
 	@srcdir@/src/pidp8i/gpio-common.c.in \
 	@srcdir@/tools/simh-bisect.in \
