@@ -48,7 +48,7 @@ from os8script import *
 # Other global Python modules
 import re
 import argparse
-import yaml # type: ignore
+import yaml
 from time import sleep
 
 
@@ -125,7 +125,7 @@ def start_os8(targ_path:str, args:argparse.Namespace) -> OS8Script:
   try:
     s = Simh (dirs.build, True)
   except (RuntimeError) as e:
-    print("Could not start simulator: " + e.message + '!') # type: ignore
+    print("Could not start simulator: " + str(e) + '!')
     sys.exit (1)
 
   if verbose_arg:
@@ -184,6 +184,8 @@ def main ():
   parser.add_argument ('programs', nargs=argparse.REMAINDER, metavar="programs to test, and optional subset of tests")
 
   args = parser.parse_args()
+  
+  os8: typing.Optional[OS8Script] = None
 
   targ_path = dest_expand (args, args.target, _target_dir)
   if args.dry_run:
@@ -199,7 +201,7 @@ def main ():
 
   if args.programs == None or args.programs == []:
     print ("Nothing to test")
-    clean_quit (os8, 0, args) # type: ignore
+    clean_quit (os8, 0, args)
   
   do_all = True
 
@@ -250,7 +252,7 @@ def main ():
       while next_state not in ("success", "fail"):
         if next_state not in states:
           print ("State machine for program " + tests["program"] + " has no state: " + next_state)
-          clean_quit(os8, -1, args) # type: ignore
+          clean_quit(os8, -1, args)
         current = states[next_state]
 
         send_str = current[0]
@@ -266,23 +268,23 @@ def main ():
           if "config" in tests and "slow" in tests["config"]:
             for char in send_str:
               sleep (.05)
-              os8.simh.child.send (char) # type: ignore
+              os8.simh.child.send (char) # type: ignore Confirmed os8 never None here.
           else:
-            os8.simh.os8_send_str(send_str) # type: ignore
+            os8.simh.os8_send_str(send_str) # type: ignore Confirmed os8 never None here.
         
           if args.debug == 88: replies = [".+"]
       
           try:
             # os8.simh.child.expect(re.compile(reply_str), timeout=_timeout)
-            reply = os8.simh.child.expect(replies, timeout=_timeout) # type: ignore
+            reply = os8.simh.child.expect(replies, timeout=_timeout) # type: ignore Confirmed os8 never None here.
             if args.debug > 4:
               print ("Matched: " + replies[reply])
-              os8.simh.dbg_before("\tbefore:") # pyright: ignore[reportPossiblyUnboundVariable]
-              os8.simh.dbg_after("\tafter:") # pyright: ignore[reportPossiblyUnboundVariable]
+              os8.simh.dbg_before("\tbefore:") # pyright: ignore[reportPossiblyUnboundVariable] # type: ignore Confirmed os8 never None here.
+              os8.simh.dbg_after("\tafter:") # pyright: ignore[reportPossiblyUnboundVariable] # type: ignore Confirmed os8 never None here.
           except pexpect.exceptions.TIMEOUT:
             print (program + ": Test Failed with timeout after " + str(_timeout) + " seconds.")
             print ("\tExpecting: {" + str(replies) + "}")
-            os8.simh.dbg_before("\tGot before:") # pyright: ignore[reportPossiblyUnboundVariable]
+            os8.simh.dbg_before("\tGot before:") # pyright: ignore[reportPossiblyUnboundVariable] # type: ignore Confirmed os8 never None here.
             next_state = "fail"
             continue
         
@@ -293,10 +295,10 @@ def main ():
         print (program + ":" + test + " Test Passes.")
       else:
         print (program + ":" + test + " Test Fails.")
-        if args.exitfirst: clean_quit(os8, -1, args) # type: ignore
+        if args.exitfirst: clean_quit(os8, -1, args)
       # sleep(1)   # Give OS/8 a second to catch up to testing.
 
-  clean_quit(os8, 0, args) # type: ignore
+  clean_quit(os8, 0, args)
   
 if __name__ == "__main__": main()
   

@@ -50,7 +50,7 @@ import time
 
 # Our local modules
 from pidp8i import *
-from simh import Simh
+from simh import Simh, InputRePattern
 
 # Script Language Version
 # Update this version number as the language evolves.
@@ -374,8 +374,8 @@ class OS8Script:
     for item in self.replies[name]:
       self.replies_rex[name].append(re.compile(item[1]))
     return True
-
-
+  
+  
   def __init__ (self, simh:Simh, enabled_options:list[str], disabled_options:list[str], verbose:bool=False, debug:bool=True):
     self.lang_version = LANG_VERSION
     self.verbose = verbose
@@ -397,7 +397,7 @@ class OS8Script:
     # Create the table of reply tables.
     # Enable access to the simh and os8 tables through this interface.
     self.replies:dict[str,list[tuple[str,str,bool]]] = {"simh": self.simh.simh_replies, "os8": self.simh.os8_replies}
-    self.replies_rex:dict[str,list[typing.Pattern[str]]] = {}
+    self.replies_rex:dict[str,list[InputRePattern]] = {}
     
     self.intern_replies("simh", self.simh.simh_replies, False)
     self.intern_replies("os8", self.simh.os8_replies, False)
@@ -1490,9 +1490,9 @@ class OS8Script:
   def boot_command (self, line:str, script_file:typing.Union[None,typing.TextIO]) -> str:
     # First confirm something is attached to boot from.
     ucname = line.upper()
-    boot_replies = [ucname + r"\s+(.+)\r", "Non-existent device"]
+    boot_replies = [ucname, ucname + r"\s+(.+)\r", "Non-existent device"]
     self.simh.simh_send_line("show " + line)
-    retval = self.simh.child.expect(boot_replies) # type: ignore
+    retval = self.simh.child.expect(re.compile(boot_replies[1]))
     if retval == 1:
       print("Attempt to boot non-existent device: " + line)
       return "die"
@@ -1530,7 +1530,7 @@ class OS8Script:
   # we only call restart_command which doesn't use it.
 
   def check_and_run (self, caller:str, os8_comm:str, \
-    script_file:typing.Union[None, typing.TextIO], replies:list[typing.Pattern[str]]=[]) -> int:
+    script_file:typing.Optional[typing.TextIO], replies:list[InputRePattern] =[]) -> int:
     if not self.booted:
       print("Cannot run " + caller  + " command at line " + \
         str(self.line_ct_stack[0]) + ". OS/8 has not been booted.")
@@ -1653,7 +1653,7 @@ class OS8Script:
         err_string += ("\t" + self.simh.child_after().strip() + "\n")
         
       expect_loop += 1
-      reply = self.simh.child.expect(self.replies_rex["pal8"]) # type: ignore
+      reply = self.simh.child.expect(self.replies_rex["pal8"])
       mon = self.simh.test_result(reply, "Monitor Prompt", self.replies["pal8"], "")
     if err_count > 0 or err_string != "":
       print ("PAL8 Error: \n\t" + executed_line)
@@ -1715,7 +1715,7 @@ class OS8Script:
         # Exit OCOMP. We'll confirm we got back to OS/8 monitor below.
         self.simh.os8_send_ctrl ('c')      
 
-      reply = self.simh.child.expect(self.replies_rex["ocomp"]) # type: ignore
+      reply = self.simh.child.expect(self.replies_rex["ocomp"])
 
       if "transcript" in self.options_enabled:
         outstr = self.simh.child_before()

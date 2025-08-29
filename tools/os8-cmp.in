@@ -239,7 +239,7 @@ def extract (s:Simh, device:str, imagename:str):
   if debug_arg:
     print("Calling OS/8 DIRECT on : " + device)
 
-  dir_replies = [
+  dir_replies:ExpectPattern = [
     re.compile(r"\d+\s+FREE BLOCKS")
   ]
   s.os8_cmd ("DIR " + device + "/F=1", dir_replies, debug=debug_arg)
@@ -253,7 +253,7 @@ def extract (s:Simh, device:str, imagename:str):
     if verbose_arg or debug_arg:
       print("Calling os8_pip_from: copy from: " + \
             "{" + device + "}{" + filename + "}" + \
-            " to: " + directory + ", mode: " + pip_option) # type: ignore
+            " to: " + directory + ", mode: ") 
     s.os8_pip_from(device + filename, directory, "/I", debug=debug_arg)
   # System head extract goes here.
 
@@ -287,7 +287,7 @@ def main ():
   try:
     s = Simh (dirs.build, True)
   except (RuntimeError) as e:
-    print("Could not start simulator: " + e.message + '!') # type: ignore
+    print("Could not start simulator: " + str(e) + '!')
     exit (1)
   # s.set_logfile (os.fdopen (sys.stdout.fileno (), 'w', 0))
   s.set_logfile (open ("logfile.txt", 'w'))

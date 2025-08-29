@@ -60,7 +60,7 @@ def main ():
   try:
     s = Simh (dirs.build, True)
   except (RuntimeError) as e:
-    print("Could not start simulator: " + e.message + '!') # type: ignore
+    print("Could not start simulator: " + str(e) + '!')
     sys.exit (1)
 
   # If the verbose argument was set, send log output from SIMH
@@ -125,9 +125,9 @@ def main ():
     if quit_now:
       if args.verbose: print ("Sending ^C")
       os8.simh.os8_send_ctrl ('c')
-      reply = os8.simh.child.expect(os8.replies_rex["basic"]) # type: ignore
+      reply = os8.simh.child.expect(os8.replies_rex["basic"])
     else:
-      reply = os8.simh.os8_cmd (send_str, os8.replies_rex["basic"]) # type: ignore
+      reply = os8.simh.os8_cmd (send_str, os8.replies_rex["basic"]) # type: ignore Not reachedd if send_str unbound.
     # Eventually we get our monitor prompt and exit the loop.
     mon = os8.simh.test_result(reply, "Monitor Prompt", os8.replies["basic"], "")
 

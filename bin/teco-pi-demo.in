@@ -61,7 +61,7 @@ def main ():
   try:
     s = Simh (dirs.build)
   except (RuntimeError) as e:
-    print("Could not start simulator: " + e.message + '!') # type: ignore
+    print("Could not start simulator: " + str(e) + '!')
     exit (1)
   s.set_logfile (os.fdopen (sys.stdout.fileno (), 'w', 0)) 
 

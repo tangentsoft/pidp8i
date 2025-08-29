@@ -350,14 +350,15 @@ def parse_action_file(fname:str) -> ActionPlan:
 # Append a copy control array to the action_plan
 
 def append_copy(action_plan:ActionPlan, mode:str, source:str, destination:str):
-  copy_type = ""
   if ":" in source:
     copy_type = "from"
     if "/" in source:
       abort_prog ("append_copy, out: Illegal OS/8 file spec containing a slash:" + source)
     source = source.upper()
-  else: source = path_expand(source)
-
+  else: 
+    source = path_expand(source)
+    copy_type = ""
+    
   if ":" in destination:
     if copy_type == "from":
       copy_type = "within"
@@ -369,9 +370,10 @@ def append_copy(action_plan:ActionPlan, mode:str, source:str, destination:str):
       sys.exit(-1)
     destination = destination.upper()
     
-    if copy_type == "": # type: ignore
+  else:
+    destination = path_expand(destination)
+  if copy_type == "":
       abort_prog ("append_copy: No OS/8 file spec found with source: " + source + ", destination: " + destination)
-  else: destination = path_expand(destination)
 
   copyspec = [mode, source, destination, copy_type]
   action_plan["copy"].append (copyspec)
@@ -549,7 +551,7 @@ def main ():
   try:
     s = Simh (dirs.build, True)
   except (RuntimeError) as e:
-    print("Could not start simulator: " + e.message + '!') # type: ignore
+    print("Could not start simulator: " + str(e) + '!')
     exit (1)
   # s.set_logfile (os.fdopen (sys.stdout.fileno (), 'w', 0))
   s.set_logfile (open ("logfile.txt", 'w'))

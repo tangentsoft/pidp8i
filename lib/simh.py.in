@@ -56,7 +56,21 @@ if typing.TYPE_CHECKING:
 
 #### Private functions ################################################
 
+#### Abstract Definitions for Pexpect use #############################
 
+InputRePattern = typing.Union[
+    str,
+    bytes,
+    typing.Pattern[str],
+    typing.Pattern[bytes],
+    typing.Type[pexpect.EOF],
+    typing.Type[pexpect.TIMEOUT]
+]
+
+ExpectPattern = typing.Union[
+    InputRePattern,
+    typing.List[InputRePattern]
+]
 #######################################################################
 #  simh class
 
@@ -101,10 +115,10 @@ class Simh:
   #
   # 5. Invert to get seconds per character, that being the delay value.
   _bpc = 7 + 1 + 1 + 1                                       # [1]
-  _ips_ratio = float (pidp8i.ips.current) / pidp8i.ips.pdp8i # type: ignore # [2]
+  _ips_ratio = float (pidp8i.ips.current) / pidp8i.ips.pdp8i # [2]
   _pdp8i_safe_bps = 300                                      # [3]
-  _host_safe_cps = _pdp8i_safe_bps * _ips_ratio / _bpc       # type: ignore # [4]
-  _os8_kbd_delay:float = 1 / _host_safe_cps                        # type: ignore # [5]
+  _host_safe_cps = _pdp8i_safe_bps * _ips_ratio / _bpc       # [4]
+  _os8_kbd_delay:float = 1 / _host_safe_cps                  # [5]
 
   #### _simh_replies #################################################
   # Array of items that describe replies one might get from SIMH.
@@ -255,22 +269,23 @@ class Simh:
     self._context = "simh"
     
     # Pre-compile our os8_replies regexps.
-    self._os8_replies_rex:list[typing.Pattern[str]] = []
+    self._os8_replies_rex:list[InputRePattern] = []
     for item in self._os8_replies:
       self._os8_replies_rex.append(re.compile(item[1]))
 
     # Pre-compile our simh_replies regexps.
-    self._simh_replies_rex:list[typing.Pattern[str]] = []
+    self._simh_replies_rex:list[InputRePattern] = []
     for item in self._simh_replies:
       self._simh_replies_rex.append(re.compile(item[1]))
         
     # Turn off pexpect's default inter-send() delay.  We add our own as
     # necessary.  The conditional tracks an API change between 3 and 4.
-    pev4 = (pkg_resources.get_distribution("pexpect").parsed_version >  pkg_resources.parse_version("4.0")) # type: ignore
+    # Type checking is ignored here, but we could pip install packaging and use a more modern construct.
+    pev4 = (pkg_resources.get_distribution("pexpect").parsed_version >  pkg_resources.parse_version("4.0"))  # type: ignore
     self._child.delaybeforesend = None if pev4 else 0
 
     # Wait for the simulator's startup message.
-    if not self.try_wait ('PDP-8 simulator Open SIMH V.*git commit id: [0-9a-f]', 10): # type: ignore
+    if not self.try_wait ('PDP-8 simulator Open SIMH V.*git commit id: [0-9a-f]', 10): 
       raise RuntimeError ('Simulator failed to start')
 
 
@@ -293,11 +308,11 @@ class Simh:
     return self._context
   
   @property
-  def simh_replies_rex (self) -> list[typing.Pattern[str]]:
+  def simh_replies_rex (self) -> list[InputRePattern]:
     return self._simh_replies_rex
   
   @property
-  def os8_replies_rex (self) -> list[typing.Pattern[str]]:
+  def os8_replies_rex (self) -> list[InputRePattern]:
     return self._os8_replies_rex
 
   #################### simh pexpect Abstraction layer ##################
@@ -336,9 +351,9 @@ class Simh:
   #### child_expect ###################################################
   # Higher level accessor to _child.expect that catches the timeout.
 
-  def child_expect(self, replies:typing.Union[str,list[typing.Pattern[str]]], timeout:int=10) -> int:
+  def child_expect(self, replies:ExpectPattern, timeout:int=10) -> int:
     try:
-      reply = self._child.expect(replies, timeout=timeout) # type: ignore
+      reply = self._child.expect(replies, timeout=timeout)
     except pexpect.exceptions.TIMEOUT:
       print ("pexpect timeout")
       self.dbg_before("\tmatch before:")
@@ -381,9 +396,9 @@ class Simh:
   # element, so you can pass [success, failure1, failure2, etc.] to
   # check for a known-success case and one or more failure cases.
 
-  def try_wait (self, matches:list[str], timeout:int = -1) ->bool:
+  def try_wait (self, matches:ExpectPattern, timeout:int = -1) ->bool:
     try:
-      return self._child.expect (matches, timeout = timeout) == 0 # type: ignore
+      return self._child.expect (matches, timeout = timeout) == 0 
     except pexpect.exceptions.TIMEOUT:
       sys.stderr.write ("Exceeded " + str(timeout) + " sec timeout " +
           "waiting for " + str(matches) + "\n")
@@ -473,7 +488,7 @@ class Simh:
   # Wait for a reply for error checking.
   # replies is an optional argument that defaults to simh_replies_rex
   
-  def simh_cmd (self, cmd:str, replies:list[typing.Pattern[str]]=[], debug:bool=False) -> int:
+  def simh_cmd (self, cmd:str, replies:ExpectPattern=[], debug:bool=False) -> int:
     if replies == []: replies = self.simh_replies_rex
     self.simh_send_line (cmd, debug=debug)
     reply = self.child_expect(replies)
@@ -564,7 +579,7 @@ class Simh:
     
     ucname = name.upper()
     self.simh_send_line("show " + name)
-    if self.child_expect(ucname + r"\s+(.+)\r") == -1: return []
+    if self.child_expect([ucname + r"\s+(.+)\r"]) == -1: return []
     lines = self.child_after().split ("\r")
     return lines
 
@@ -935,7 +950,7 @@ class Simh:
   # or -1 if the command could not be run.
   # replies is an optional argument which defaults to _os8_replies_rex
 
-  def os8_cmd (self, cmd:str, replies:typing.Union[str,list[typing.Pattern[str]]]=[], debug:bool=False, timeout:int=60) -> int:
+  def os8_cmd (self, cmd:str, replies:ExpectPattern=[], debug:bool=False, timeout:int=60) -> int:
     if replies == []: replies = self.os8_replies_rex
     if self._context != 'os8': 
       print("OS/8 is not running. Cannot execute: " + cmd)
@@ -995,7 +1010,7 @@ class Simh:
 
   def os8_escape (self, caller:str = "", debug:bool=False) -> bool:
     self.os8_send_ctrl ('[')
-    self.child_expect(r"\$")
+    self.child_expect([r"\$"])
     return self.os8_cfm_monitor (caller)
 
 
@@ -1106,17 +1121,17 @@ class Simh:
     # Remember to decrement replies on this rex list if we use
     # _os8_replies
 
-    pip_rex = [re.compile(r"\*$")]
+    pip_rex:list[InputRePattern] = [re.compile(r"\*$")]
     pip_rex.extend(self.os8_replies_rex)
     
     did_conversion = False
     if option == "" or option == "/A":
       # Convert text file to SIMH paper tape format in current dir of path.
       if self.verbose: print("Format converting " + path)
-      bdir = pidp8i.dirs.build # type: ignore
+      bdir = pidp8i.dirs.build 
       # Create uniquified temp path name.
       pt   = path + "-" + str(os.getpid()) + ".pt_temp"
-      tool = os.path.join (bdir, 'bin', 'txt2ptp') # type: ignore
+      tool = os.path.join (bdir, 'bin', 'txt2ptp') 
       subprocess.call (tool + ' < ' + path + ' > ' + pt, shell = True)
       did_conversion = True
     elif option not in self._valid_pip_options:
@@ -1236,10 +1251,10 @@ class Simh:
     if option == "" or option == "/A":
       if self.verbose: print("Format converting " + path)
       # Convert text file to SIMH paper tape format
-      bdir = pidp8i.dirs.build # type: ignore
+      bdir = pidp8i.dirs.build 
       # Create uniquified temp path name.
       pf = path + "-" + str(os.getpid()) + ".pf_temp"
       os.rename(path, pf)
-      tool = os.path.join (bdir, 'bin', 'ptp2txt') # type: ignore
+      tool = os.path.join (bdir, 'bin', 'ptp2txt') 
       subprocess.call (tool + ' < ' + pf + ' > ' + path, shell = True)
       os.remove(pf)
