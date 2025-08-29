@@ -90,18 +90,6 @@ def is_empty_attach_spec(spec: AttachSpec) -> bool:
   return (spec["simh_name"] == "" and spec["unit"] == "" and spec["image"] == "")
 
 
-#### ImageSpec #######################################################
-#
-# 
-
-class ImageSpec(typing.TypedDict, total=False):
-  os8_name:str
-  part_count: int
-  attach_spec:AttachSpec
-  devices:list[str]
-
-
-#
 #### ActionPlan ########################################################
 #
 # An ActionPlan describes the sequence of mounts and copies to perform
