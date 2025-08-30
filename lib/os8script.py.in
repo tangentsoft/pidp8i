@@ -49,7 +49,7 @@ import shutil
 import time
 
 # Our local modules
-from pidp8i import *
+from pidp8i import dirs, util
 from simh import Simh, InputRePattern
 
 # Script Language Version
@@ -434,58 +434,6 @@ class OS8Script:
       }
 
 
-  #### path_expand #######################################################
-  # Simple minded variable substitution in a path.
-  # A path beginning with a dollar sign parses the characters between
-  # the dollar sign and the first slash seen becomes a name to
-  # expand with a couple local names: $home and the anchor directories
-  # defined in lib/pidp8i/dirs.py.
-  # Returns empty string if the expansion fails.  That signals the caller to fail.
-
-  def path_expand (self, path:str) -> str:
-    m = re.match(_expandable_re, path)
-    if m == None: return path
-    var = m.group(1)
-
-    val = getattr (dirs, var, None)
-    if val != None:
-      return os.path.join(val,m.group(2))
-    else:
-      print("At line " + str(self.line_ct_stack[0]) + \
-        ": {$" + var + "} is not a valid path expansion in " + path)
-      return ""
-    
-
-  #### print_expand ######################################################
-  # Close kin to path_expand.  Takes a template string that may name a path
-  # substitution or the magic $version value and performs the appropriate
-  # value substitution.
-
-  def print_expand (self,template:str) -> str:
-    end = template.find("$")
-    if end == -1: return template
-
-    m = re.findall(r"\$\S+",template)
-    if m == []: return template
-
-    outstr = ""
-    start = 0
-
-    for name in m:
-      end = template.index(name, start)
-      outstr += template[start:end]
-
-      sub = getattr (dirs, name[1:], None)
-      if sub == None:
-        if name == "$version": sub = self.lang_version
-        else: sub = name
-
-      outstr += sub
-      start = end + len(name)
-
-    return outstr
-      
-
   #### version_test ######################################################
   # Compare each component of the version test agains the actual version
   # Return true if actual version is greater than or equal to the test
@@ -661,7 +609,7 @@ class OS8Script:
   # Call run_script_file recursively on the file path provided.
   
   def include_command (self, line:str, script_file:typing.TextIO) -> str:
-    path = self.path_expand(line)
+    path = dirs.expand_path(line)
     if path == "":
       print("Ignoring: \n\tinclude " + line)
       return "fail"
@@ -786,7 +734,7 @@ class OS8Script:
       # Yes.  Expand Source first.
       second = m.group(1)
       if second == None: second = ""
-      path = self.path_expand(second)
+      path = dirs.expand_path(second)
       if path == "":
         print("Ignoring: \n\tcpto " + line)
         return "fail"
@@ -801,7 +749,7 @@ class OS8Script:
         return "fail"
       second = m.group(1)
       if second == None: second = ""
-      path = self.path_expand(second)
+      path = dirs.expand_path(second)
       if path == "":
         print("Ignoring: \n\tcpto " + line)
         return "fail"
@@ -826,7 +774,7 @@ class OS8Script:
         str(self.line_ct_stack[0]) + ".")
       return "fail"
   
-    path = self.path_expand(m.group(2))
+    path = dirs.expand_path(m.group(2))
     if path == "":
       print("Ignoring: \n\tcpfrom " + line)
       return "fail"
@@ -842,8 +790,8 @@ class OS8Script:
     if m == None or m.group(1) == None or m.group(2) == None: 
       print("Could not copy command: " + line)
       return "fail"
-    from_path = self.path_expand(m.group(1))      
-    to_path = self.path_expand(m.group(2))
+    from_path = dirs.expand_path(m.group(1))      
+    to_path = dirs.expand_path(m.group(2))
 
     if from_path == "" or to_path == "":
       print("Ignoring: \n\t copy " + line)
@@ -912,7 +860,7 @@ class OS8Script:
       print("Cannot run patch command at line " + \
         str(self.line_ct_stack[0]) + ". OS/8 has not been booted.")
       return "die"
-    path = self.path_expand(line)
+    path = dirs.expand_path(line)
     if path == "":
       print("Ignoring: \n\t" + "patch " + line)
       return "fail"
@@ -969,7 +917,7 @@ class OS8Script:
     if self.verbose:
       print("Line: " + str(self.line_ct_stack[0]) + ": " + line)
     else:
-      print(self.print_expand(line))
+      print(util.expand_message(line, extra={"version": self.lang_version}))
     return "success"
 
 
@@ -1420,7 +1368,7 @@ class OS8Script:
         ": No image name specified in: {" + line + "}")
       return "die"
     ro_arg = ""
-    imagename = self.path_expand(parts[0])
+    imagename = dirs.expand_path(parts[0])
     if imagename == "": return "die"
     
     dot = imagename.rindex(".")

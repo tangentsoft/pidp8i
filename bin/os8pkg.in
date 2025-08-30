@@ -44,6 +44,7 @@ sys.path.insert (0, os.getcwd () + '/lib')
 from pidp8i import *
 from simh      import *
 from os8script import *
+from os8util import *
 
 # Other global Python modules
 import subprocess
@@ -114,46 +115,6 @@ _command_set = [
   ["format", "Display the output format for given package names"],
   ["verify", "Verify the fidelity of packages installed on the target image file"],
 ]
-
-
-#### abort_prog ########################################################
-# Print err_string and exit with -1 return status.
-
-def abort_prog (err_str:str):
-  print("Abort: " + err_str)
-  sys.exit(-1)
-
-
-#### path_expand #######################################################
-# Originally developed in os8script.py, but useful here too.
-#
-# Simple minded variable substitution in a path.
-# A path beginning with a dollar sign parses the characters between
-# the dollar sign and the first slash seen becomes a name to
-# expand with a couple local names: $home and the anchor directories
-# defined in lib/pidp8i/dirs.py.
-# We abort if the path expansion fails.
-
-def path_expand (path:str) -> str:
-  m = re.match(_expandable_re, path)
-  if m == None: return path
-  var = m.group(1)
-
-  val = getattr (dirs, var, None)
-  if val != None:
-    return os.path.join(val,m.group(2))
-  else:
-    abort_prog ("{$" + var + "} is not a valid path expansion in " + path)
-    return ""
-  
-
-#### dest_expand ########################################################
-# Return a full path based either on the --destdir option or
-# the default _pkg_obj_dir
-
-def dest_expand (args:argparse.Namespace, fname:str, default:str) -> str:
-  if args.destdir: return os.path.join(args.destdir, fname)
-  else: return  os.path.join(default, fname)
 
 
 #### parse_pspec ########################################################

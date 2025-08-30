@@ -329,7 +329,7 @@ def parse_action_file(fname:str) -> ActionPlan:
       m = re.match(_dev_actfile_re, source)
       if m == None:
         abort_prog ("Could not parse attach spec: " + source)
-      parse_attach (action_plan, m, path_expand(destination))
+      parse_attach (action_plan, m, dirs.expand_path(destination))
     else:
       if len(option) != 1:
         print("Format options are only 1 letter in size. " + \
@@ -356,7 +356,7 @@ def append_copy(action_plan:ActionPlan, mode:str, source:str, destination:str):
       abort_prog ("append_copy, out: Illegal OS/8 file spec containing a slash:" + source)
     source = source.upper()
   else: 
-    source = path_expand(source)
+    source = dirs.expand_path(source)
     copy_type = ""
     
   if ":" in destination:
@@ -371,8 +371,8 @@ def append_copy(action_plan:ActionPlan, mode:str, source:str, destination:str):
     destination = destination.upper()
     
   else:
-    destination = path_expand(destination)
-  if copy_type == "":
+    destination = dirs.expand_path(destination)
+  if copy_type == "" or source == "" or destination == "":
       abort_prog ("append_copy: No OS/8 file spec found with source: " + source + ", destination: " + destination)
 
   copyspec = [mode, source, destination, copy_type]

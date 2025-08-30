@@ -652,6 +652,7 @@ make-template lib/os8util.py.in
 make-template lib/pidp8i/__init__.py.in
 make-template lib/pidp8i/dirs.py.in
 make-template lib/pidp8i/ips.py.in
+make-template lib/pidp8i/util.py.in
 make-template lib/simh.py.in
 make-template bin/os8pkg.in
 make-template tools/os8-progtest.in

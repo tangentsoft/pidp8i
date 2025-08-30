@@ -553,7 +553,7 @@ Make a graceful exit:
 ### `include_command`
 
 Allows running a script within a script to arbitrary depths.
-`line` is the name of a script file. Uses the [`path_expand`](#path_expand)
+`line` is the name of a script file. Uses the [`expand_path`](#expand_path)
 method to expand variables appearing in the path specification.
 
 ### `mount_command`
@@ -589,35 +589,56 @@ The `patch` command contains a pretty complex state machine. It knows how
 interprest patch description files as commands in either `ODT` or `FUTIL`
 to modify files under OS/8 and then save them.
 
-### <a id="path_expand"></a>`path_expand`
+### <a id="expand_path"></a>`expand_path`
 
-Helper method -- a simple minded variable substitution in a path.  A
-path beginning with a dollar sign parses the characters between the
-dollar sign and the first slash seen becomes a name to expand with a
-couple local names: $home and the anchor directories defined in
-lib/pidp8i/dirs.py.  Returns the empty string if the expansion fails.  That
-signals the caller to fail.
+Defined in `dirs.py`.
 
-Takes one argument, a string, `path` that is parsed.
+Expands build-time and run-time destination directories using the
+`dirs` library. Recognizes the following constructs (as copied from
+the [`os8-run` Documentation][os8-run-doc]):
 
-`path_expand` knows the build-time and run-time destination
-directories and expands the following constructs using the `dirs`
-library (as copied from the [`os8-run` Documentation][os8-run-doc]):
+| Key       | Meaning                                    |
+|-----------|--------------------------------------------|
+| $build/   | The absolute path to the root of the build. |
+| $src/     | The absolute path to the root of the source. |
+| $bin/     | The directory where executables and runable image files are installed at build time |
+| $media/   | The absolute path to OS/8 media files |
+| $os8mi/   | The absolute path to OS/8 media files used as input at build time |
+| $os8mo/   | The absolute path to OS/8 media files produced as output at build time |
 
-| $build/   | The absolute path to the root of the build.
-| $src/     | The absolute path to the root of the source.
-| $bin/     | The directory where executables and runable image files are installed at build time
-| $media/   | The absolute path to OS/8 media files
-| $os8mi/   | The absolute path to OS/8 media files used as input at build time
-| $os8mo/   | The absolute path to OS/8 media files produced as output at build time
+### `message_expand`
 
-### `print_expand`
+Defined in `util.py`.
 
-Helper method -- close kin to path_expand.  Takes a string that may
-name a path substitution or the magic $version value and performs the
-appropriate value substitution.
+Helper method — close kin to `expand_path`.  
+Takes a string that may contain `$var` substitutions and replaces them with values known to `dirs`.  
 
-Takes one argument, a string, `path` that is parsed.
+Additionally, `expand_message` accepts an optional mapping of extra substitutions (for example, `{"version": "..."}`) that are applied after the standard expansions.  
+
+Unknown `$var` references are left unchanged.  
+
+#### Example (with a script context)
+
+Python code:
+
+    from pidp8i import dirs, util
+
+    class OS8Script:
+      def __init__(self, lang_version: str):
+        self.lang_version = lang_version
+
+      def print_command(self, line: str):
+        # allow $version substitution in addition to dirs._EXPANSIONS
+        expanded = util.expand_message(line, extra={"version": self.lang_version})
+        print(expanded)
+
+    script = OS8Script(lang_version="1.0")
+    script.print_command("Running $version from $build/os8")
+
+Output:
+
+    Running V3D-18 from /absolute/path/to/build/os8
+
 
 ### `print_command`
 
