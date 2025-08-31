@@ -49,12 +49,12 @@ src   = "@abs_top_srcdir@"
 
 # Derived directories.  Where it matters, these are the development tree
 # paths, overridden or adjusted below if we're installed.
-bin   = os.path.join(build, "bin/")
-obj   = os.path.join(build, "obj/")
-log   = os.path.join(build, "obj/")
+bin = os.path.join(build, "bin/")
+obj = os.path.join(build, "obj/")
+log = os.path.join(build, "obj/")
 media = os.path.join(src, "media/")
-os8mi = os.path.join(media, "os8/")   # os8 media inputs
-os8mo = bin                           # os8 media outputs
+os8mi = os.path.join(media, "os8/")  # os8 media inputs
+os8mo = bin  # os8 media outputs
 
 # Adjust paths for the "installed" case
 if not os.path.exists(log):
@@ -63,7 +63,7 @@ if not os.path.exists(log):
 
 if not os.path.exists(media):
     # We bury media one extra level deeper in the install tree
-    media = media.replace('/media/', '/share/media/')
+    media = media.replace("/media/", "/share/media/")
 
     # os8-run scripts output *.rk05 and *.tu56 into bin/ at build time.
     # At install time, they are moved to media/os8 directory.
@@ -81,17 +81,18 @@ if not os.path.exists(media):
 #
 # Returns empty string if the expansion fails.  That signals the caller to fail.
 
-def expand_path(path: str) -> str:
-  """
-  Expand $var/... into a path defined in this module.
-  """
-  m = re.match(r"^\$(\w+)/(.*)", path)
-  if not m:
-    return path
 
-  var, rest = m.groups()
-  base = globals().get(var)
-  if not isinstance(base, str):
-    print(f"Error: ${var} is not a valid path expansion in {path}")
-    return ""
-  return os.path.join(base, rest)
+def expand_path(path: str) -> str:
+    """
+    Expand $var/... into a path defined in this module.
+    """
+    m = re.match(r"^\$(\w+)/(.*)", path)
+    if not m:
+        return path
+
+    var, rest = m.groups()
+    base = globals().get(var)
+    if not isinstance(base, str):
+        print(f"Error: ${var} is not a valid path expansion in {path}")
+        return ""
+    return os.path.join(base, rest)

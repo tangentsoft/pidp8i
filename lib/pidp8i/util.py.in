@@ -36,23 +36,28 @@ import re
 from typing import Match, Optional, Dict
 from . import dirs
 
-def _lookup_expansion(key: str, extra: Optional[Dict[str, str]] = None) -> Optional[str]:
-  """Return expansion from dirs or from extra, or None if unknown."""
-  val = getattr(dirs, key, None)
-  if isinstance(val, str):
-    return val
-  if extra and key in extra:
-    return extra[key]
-  return None
+
+def _lookup_expansion(
+    key: str, extra: Optional[Dict[str, str]] = None
+) -> Optional[str]:
+    """Return expansion from dirs or from extra, or None if unknown."""
+    val = getattr(dirs, key, None)
+    if isinstance(val, str):
+        return val
+    if extra and key in extra:
+        return extra[key]
+    return None
+
 
 def expand_message(template: str, extra: Optional[Dict[str, str]] = None) -> str:
-  """
-  Expand $vars in a message string using dirs + optional extra dict.
-  Unknown variables remain unchanged.
-  """
-  def replacer(match: Match[str]) -> str:
-    key = match.group(1)
-    val = _lookup_expansion(key, extra)
-    return val if val is not None else match.group(0)
+    """
+    Expand $vars in a message string using dirs + optional extra dict.
+    Unknown variables remain unchanged.
+    """
 
-  return re.sub(r"\$(\w+)", replacer, template)
+    def replacer(match: Match[str]) -> str:
+        key = match.group(1)
+        val = _lookup_expansion(key, extra)
+        return val if val is not None else match.group(0)
+
+    return re.sub(r"\$(\w+)", replacer, template)
