@@ -148,14 +148,14 @@ twice, once for OS/8 replies and once for SIMH replies.
 You can use the Simh class replies or define some for yourself. Example:
 
 ```
-import typing              # Implement strong type checking style
+from typing import Pattern             # Implement strong type checking style
 
 my_replies:list[tuple[str, str, bool]] = [
   ("Sample Reply", r"Sample Reply\s+.*\n$", "False"),
   ("Fatal Error", r"Fatal error was\s+.*\n$", "True")
 ]
 
-my_replies_rex:list[typing.Pattern[str]] = []
+my_replies_rex:list[Pattern[str]] = []
 for item in my_replies:
    my_replies_rex.append(re.compile(item[1]))
 

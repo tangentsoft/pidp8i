@@ -40,12 +40,12 @@ import subprocess
 import time
 import re
 import sys
-import typing
+from typing import TYPE_CHECKING, Pattern, Union, Type, List, TextIO, cast
 import pexpect
 
 import pidp8i
 
-if typing.TYPE_CHECKING:
+if TYPE_CHECKING:
     from pexpect import spawn as Spawn
 
 #### simh #############################################################
@@ -58,18 +58,18 @@ if typing.TYPE_CHECKING:
 
 #### Abstract Definitions for Pexpect use #############################
 
-InputRePattern = typing.Union[
+InputRePattern = Union[
     str,
     bytes,
-    typing.Pattern[str],
-    typing.Pattern[bytes],
-    typing.Type[pexpect.EOF],
-    typing.Type[pexpect.TIMEOUT]
+    Pattern[str],
+    Pattern[bytes],
+    Type[pexpect.EOF],
+    Type[pexpect.TIMEOUT]
 ]
 
-ExpectPattern = typing.Union[
+ExpectPattern = Union[
     InputRePattern,
-    typing.List[InputRePattern]
+    List[InputRePattern]
 ]
 #######################################################################
 #  simh class
@@ -255,7 +255,7 @@ class Simh:
     # Start the simulator instance
     sim = 'pdp8' if skip_gpio else 'pidp8i-sim';
     
-    if typing.TYPE_CHECKING:
+    if TYPE_CHECKING:
       self._child: Spawn[str]  # for static type checking only
 
     self._child = pexpect.spawn (os.path.join (basedir, 'bin', sim), encoding="utf-8")    
@@ -321,7 +321,7 @@ class Simh:
   
   #### set_logfile #####################################################
 
-  def set_logfile (self, lf:typing.TextIO):
+  def set_logfile (self, lf:TextIO):
     self._child.logfile = lf
 
 
@@ -344,7 +344,7 @@ class Simh:
   # Let child run without asking anything more from it, with an optional
   # timeout value.  If no value is given, lets child run indefinitely.
 
-  def spin (self, timeout:typing.Union[int,None] = None): 
+  def spin (self, timeout:Union[int,None] = None): 
     self._child.expect (pexpect.EOF, timeout = timeout)
 
 
@@ -363,7 +363,7 @@ class Simh:
   #################### Abstract debug print routines for  pexpect ######
   
   def dbg_before(self, prefix:str):
-    outstr:str = prefix + " {" + typing.cast(str, self._child.before) + "}"
+    outstr:str = prefix + " {" + cast(str, self._child.before) + "}"
     print(outstr)
     
   def dbg_after(self, prefix:str):
@@ -380,14 +380,14 @@ class Simh:
     obj = self._child.after
     if obj == pexpect.TIMEOUT: return "TIMEOUT"
     elif obj == pexpect.EOF: return "End Of File"
-    return typing.cast(str, self._child.after)
+    return cast(str, self._child.after)
       
   def child_before (self) ->str:
     obj = self._child.after
     if obj == pexpect.TIMEOUT: return "TIMEOUT"
     elif obj == None: return "None type"
     elif obj == pexpect.EOF: return "End Of File"
-    else: return typing.cast(str, self._child.before)
+    else: return cast(str, self._child.before)
   
   #### try_wait ########################################################
   # A wrapper around self._child.expect which catches exceptions and
@@ -418,7 +418,7 @@ class Simh:
   # This routine does the repetitive work of testing results returned
   # from running a command, and optionally printing status.
 
-  def test_result (self, reply:int, expected:str, results:typing.Union[list[list[str]],list[tuple[str, str, bool]]], caller:str, debug:bool=False) -> bool:
+  def test_result (self, reply:int, expected:str, results:Union[list[list[str]],list[tuple[str, str, bool]]], caller:str, debug:bool=False) -> bool:
     # Cover case of utter failure.
     if reply == -1:
       if debug or caller != "":
@@ -1099,7 +1099,7 @@ class Simh:
   # Entry context should be inside OS/8.  Exit context is inside OS/8.
   #
 
-  def os8_pip_to (self, path:str, os8name:str, option:typing.Union[None,str] = "", debug:bool=False):
+  def os8_pip_to (self, path:str, os8name:str, option:Union[None,str] = "", debug:bool=False):
     # If os8name is just a device, synthesize an upcased name from
     # the POSIX file basename.
     if not os.path.exists(path):

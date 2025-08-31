@@ -36,7 +36,7 @@
 import sys
 # import glob
 import re
-import typing
+from typing import NoReturn, TypedDict
 import argparse
 
 # Our local modules
@@ -62,7 +62,7 @@ _default_sys_path = dirs.os8mo + _default_sys_image
 #### abort_prog ########################################################
 # Print err_string and exit with -1 return status.
 
-def abort_prog (err_str:str) -> typing.NoReturn:
+def abort_prog (err_str:str) -> NoReturn:
   print("Abort: " + err_str)
   sys.exit(-1)
 
@@ -75,7 +75,7 @@ def abort_prog (err_str:str) -> typing.NoReturn:
 # unit: the unit number of the device in SIMH
 # image: the path to the image file.
 
-class AttachSpec(typing.TypedDict, total=True):
+class AttachSpec(TypedDict, total=True):
   simh_name:str
   unit:str
   image:str
@@ -119,7 +119,7 @@ def is_empty_attach_spec(spec: AttachSpec) -> bool:
 # because we do globbing and variable substitutionon the POSIX paths,
 # and may do wild carding on the OS/8 filespecs.
 
-class ActionPlan(typing.TypedDict, total=True):
+class ActionPlan(TypedDict, total=True):
   sys: AttachSpec
   mount: list[AttachSpec]
   copy: list[list[str]]

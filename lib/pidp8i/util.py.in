@@ -33,10 +33,10 @@
 ########################################################################
 
 import re
-import typing
-import dirs
+from typing import Match, Optional, Dict
+from . import dirs
 
-def _lookup_expansion(key: str, extra: typing.Optional[typing.Dict[str, str]] = None) -> typing.Optional[str]:
+def _lookup_expansion(key: str, extra: Optional[Dict[str, str]] = None) -> Optional[str]:
   """Return expansion from dirs or from extra, or None if unknown."""
   val = getattr(dirs, key, None)
   if isinstance(val, str):
@@ -45,12 +45,12 @@ def _lookup_expansion(key: str, extra: typing.Optional[typing.Dict[str, str]] = 
     return extra[key]
   return None
 
-def expand_message(template: str, extra: typing.Optional[typing.Dict[str, str]] = None) -> str:
+def expand_message(template: str, extra: Optional[Dict[str, str]] = None) -> str:
   """
   Expand $vars in a message string using dirs + optional extra dict.
   Unknown variables remain unchanged.
   """
-  def replacer(match: typing.Match[str]) -> str:
+  def replacer(match: Match[str]) -> str:
     key = match.group(1)
     val = _lookup_expansion(key, extra)
     return val if val is not None else match.group(0)

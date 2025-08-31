@@ -42,7 +42,7 @@ sys.path.insert (0, os.getcwd () + '/lib')
 # Python core modules we use
 import re
 from string import Template
-import typing
+from typing import Union, TextIO, Optional, Pattern
 from _collections_abc import Callable
 import tempfile
 import shutil
@@ -186,7 +186,7 @@ _from_to_re_1 = re.compile (r"^(\S+)(\s+(/[AIB]))?$")
 _from_to_re_2 = re.compile (r"^(\S+)\s+(\S+)(\s+(/[AIB]))?$")
 
 # Array of regular expressions for syntax checking inside BUILD
-_build_comm_regs:dict[str, typing.Union[None,typing.Pattern[str]]] = {
+_build_comm_regs:dict[str, Union[None,Pattern[str]]] = {
   "LOAD"  : re.compile(r"^(\S+:)?\S+(.BN)?$"),
   "UNLOAD": re.compile(r"^\S+(,\S+)?$"),
   "INSERT": re.compile(r"^\S+,\S+(,\S+)?$"),
@@ -409,7 +409,7 @@ class OS8Script:
     
     # Create the dict that enables us to dispatch our commands
     
-    self.all_commands:dict[str,Callable[[str, typing.TextIO],str]] = {
+    self.all_commands:dict[str,Callable[[str, TextIO],str]] = {
       "mount": self.mount_command,
       "boot": self.boot_command,
       "os8": self.os8_command,
@@ -486,7 +486,7 @@ class OS8Script:
   # Filters out comments.
   # Processes the option begin/end blocks.
   
-  def basic_line_parse (self, line:str, script_file:typing.TextIO) -> str:
+  def basic_line_parse (self, line:str, script_file:TextIO) -> str:
     self.line_ct_stack[0] += 1
     retval = line.strip()
     if retval == "": return ""
@@ -588,7 +588,7 @@ class OS8Script:
   
   #### ignore_to_subcomm_end ###########################################
   
-  def ignore_to_subcomm_end (self, old_line:str, script_file:typing.TextIO, end_str:str):
+  def ignore_to_subcomm_end (self, old_line:str, script_file:TextIO, end_str:str):
     if self.debug: print("ignore to: " + end_str)
     for line in script_file:
       self.line_ct_stack[0] += 1
@@ -608,7 +608,7 @@ class OS8Script:
   #### include_command #################################################
   # Call run_script_file recursively on the file path provided.
   
-  def include_command (self, line:str, script_file:typing.TextIO) -> str:
+  def include_command (self, line:str, script_file:TextIO) -> str:
     path = dirs.expand_path(line)
     if path == "":
       print("Ignoring: \n\tinclude " + line)
@@ -629,7 +629,7 @@ class OS8Script:
   # The end of the key is the end of the line or the first whitespace
   # character.
   
-  def enable_option_command (self, line:str, script_file:typing.TextIO) -> str:
+  def enable_option_command (self, line:str, script_file:TextIO) -> str:
     if line == "":
       print("Empty option to enable at line: " + \
         str(self.line_ct_stack[0]) + ".")
@@ -662,7 +662,7 @@ class OS8Script:
   # The end of the key is the end of the line or the first whitespace
   # character.
  
-  def disable_option_command (self, line:str, script_file:typing.TextIO) -> str:
+  def disable_option_command (self, line:str, script_file:TextIO) -> str:
     if line == "":
       print("Empty option to disable at line: " + \
         str(self.line_ct_stack[0]) + ".")
@@ -694,7 +694,7 @@ class OS8Script:
   # Second arg is the setting.
   # This enables adding option setting inside a script file.
   
-  def configure_command (self, line:str, script_file:typing.TextIO) -> str:
+  def configure_command (self, line:str, script_file:TextIO) -> str:
     m = re.match(_two_args_re, line)
     if m == None or m.group(1) == None or m.group(2) == None: 
       print("Could not parse configure command arguments at line " + \
@@ -722,7 +722,7 @@ class OS8Script:
   #### cpto_command ###########################################
   # Calls os8_pip_to with the command line arguments.
   
-  def cpto_command (self, line:str, script_file:typing.TextIO) -> str:
+  def cpto_command (self, line:str, script_file:TextIO) -> str:
     if not self.booted:
       print("Cannot run cpto command at line " + \
         str(self.line_ct_stack[0]) + ". OS/8 has not been booted.")
@@ -763,7 +763,7 @@ class OS8Script:
   #### cpfrom_command #########################################
   # Calls os8_pip_from with the command line arguments.
   
-  def cpfrom_command (self, line:str, script_file:typing.TextIO) -> str:
+  def cpfrom_command (self, line:str, script_file:TextIO) -> str:
     if not self.booted:
       print("Cannot run cpfrom command at line " + \
         str(self.line_ct_stack[0]) + ". OS/8 has not been booted.")
@@ -785,7 +785,7 @@ class OS8Script:
   #### copy_command ###############################################
   # Simple script interface to create a copy of a file.
 
-  def copy_command (self, line:str, script_file:typing.TextIO) -> str:
+  def copy_command (self, line:str, script_file:TextIO) -> str:
     m = re.match(_two_args_re, line)
     if m == None or m.group(1) == None or m.group(2) == None: 
       print("Could not copy command: " + line)
@@ -823,7 +823,7 @@ class OS8Script:
   # Although all commands are called with the script_file from the main loop,
   # we don't use it.
 
-  def resume_command (self, line:str, script_file:typing.Union[None, typing.TextIO]) -> str:
+  def resume_command (self, line:str, script_file:Union[None, TextIO]) -> str:
     if not self.booted:
       print("Cannot run resume command at line " + \
         str(self.line_ct_stack[0]) + ". OS/8 has not been booted.")
@@ -839,7 +839,7 @@ class OS8Script:
   #### restart_command #############################################
   # Call the os8_restart in simh to resume OS/8.
 
-  def restart_command (self, line:str, script_file:typing.Union[None,typing.TextIO]) -> str:
+  def restart_command (self, line:str, script_file:Union[None,TextIO]) -> str:
     if not self.booted:
       print("Cannot run restart command at line " + \
         str(self.line_ct_stack[0]) + ". OS/8 has not been booted.")
@@ -855,7 +855,7 @@ class OS8Script:
   #### patch_command ##############################################
   # Read the named patch file and perform its actions.
 
-  def patch_command (self, line:str, script_file:typing.TextIO) -> str:
+  def patch_command (self, line:str, script_file:TextIO) -> str:
     if not self.booted:
       print("Cannot run patch command at line " + \
         str(self.line_ct_stack[0]) + ". OS/8 has not been booted.")
@@ -884,7 +884,7 @@ class OS8Script:
   # Although all commands are called with the script_file from the main loop,
   # we don't use it.
   
-  def exit_command (self, line:str, script_file:typing.Union[None,typing.TextIO]):
+  def exit_command (self, line:str, script_file:Union[None,TextIO]):
     m = re.match (_exit_arg_re, line)
     if m != None:
       if m.group(1) != None:
@@ -913,7 +913,7 @@ class OS8Script:
   # If verbose is set, say what line in the script containing
   # the print command.
 
-  def print_command (self, line:str, script_file:typing.TextIO) -> str:
+  def print_command (self, line:str, script_file:TextIO) -> str:
     if self.verbose:
       print("Line: " + str(self.line_ct_stack[0]) + ": " + line)
     else:
@@ -925,7 +925,7 @@ class OS8Script:
   # 
   # Stub template for creating more commands.
 
-  def _command (self, line:str, script_file:typing.TextIO) -> str:
+  def _command (self, line:str, script_file:TextIO) -> str:
     return "success"
 
 
@@ -974,7 +974,7 @@ class OS8Script:
       return "fail"
     return self.run_script_handle(script_file, script_path)
     
-  def run_script_handle (self, script_file:typing.TextIO, script_path:str) ->str:
+  def run_script_handle (self, script_file:TextIO, script_path:str) ->str:
     # Every time we start a new script
     # We append a new line number count of 0
     # onto our line_ct_stack
@@ -1028,7 +1028,7 @@ class OS8Script:
 
   #### end_command #####################################################
   
-  def end_command (self, line:str, script_file:typing.TextIO) -> str:
+  def end_command (self, line:str, script_file:TextIO) -> str:
     print("Unexpectedly encountered end command at line " + \
       str(self.line_ct_stack[0]) + ": " + line)
     return "fail"
@@ -1150,7 +1150,7 @@ class OS8Script:
   
   #### run_patch_file ##################################################
   
-  def run_patch_file (self, pathname:str, line:str, script_file:typing.TextIO) -> str:
+  def run_patch_file (self, pathname:str, line:str, script_file:TextIO) -> str:
     sys.stdout.write ("Applying patch " + os.path.basename (pathname) + "...")
     sys.stdout.flush ()
 
@@ -1259,7 +1259,7 @@ class OS8Script:
   # doing so puts us in the simh context that persists until we
   # issue a boot or go command.
   
-  def simh_command (self, line:str, script_file:typing.TextIO) -> str:
+  def simh_command (self, line:str, script_file:TextIO) -> str:
     print("simh command is disabled. Line " + \
       str(self.line_ct_stack[0]) + " ignored.")
     return "fail"
@@ -1274,7 +1274,7 @@ class OS8Script:
   # Although all commands are called with the script_file from the main loop,
   # we don't use it.
   
-  def umount_command (self, line:str, script_file:typing.Union[None,typing.TextIO]) -> str:
+  def umount_command (self, line:str, script_file:Union[None,TextIO]) -> str:
     detach_comm = "det " + line
     if self.verbose: print("line: " + \
         str(self.line_ct_stack[0]) + ": " + detach_comm)
@@ -1351,7 +1351,7 @@ class OS8Script:
   # Although all commands are called with the script_file from the main loop,
   # we don't use it.
   
-  def mount_command (self, line:str, script_file:typing.Union[None,typing.TextIO]) -> str:
+  def mount_command (self, line:str, script_file:Union[None,TextIO]) -> str:
     m = re.match(_mount_re, line)
     if m == None or m.group(1) == None:
       print("At line " + str(self.line_ct_stack[0]) + \
@@ -1435,7 +1435,7 @@ class OS8Script:
   # Although all commands are called with the script_file from the main loop,
   # we don't use it.
   
-  def boot_command (self, line:str, script_file:typing.Union[None,typing.TextIO]) -> str:
+  def boot_command (self, line:str, script_file:Union[None,TextIO]) -> str:
     # First confirm something is attached to boot from.
     ucname = line.upper()
     boot_replies = [ucname, ucname + r"\s+(.+)\r", "Non-existent device"]
@@ -1478,7 +1478,7 @@ class OS8Script:
   # we only call restart_command which doesn't use it.
 
   def check_and_run (self, caller:str, os8_comm:str, \
-    script_file:typing.Optional[typing.TextIO], replies:list[InputRePattern] =[]) -> int:
+    script_file:Optional[TextIO], replies:list[InputRePattern] =[]) -> int:
     if not self.booted:
       print("Cannot run " + caller  + " command at line " + \
         str(self.line_ct_stack[0]) + ". OS/8 has not been booted.")
@@ -1509,7 +1509,7 @@ class OS8Script:
   # three commands can continue to be 3 argument commands dispatched
   # through the main command loop.
   
-  def os8_command (self, line:str, script_file:typing.Union[None, typing.TextIO]) -> str:
+  def os8_command (self, line:str, script_file:Union[None, TextIO]) -> str:
     reply = self.check_and_run("os8", line, script_file)
     if reply == -1: return "die"
 
@@ -1555,7 +1555,7 @@ class OS8Script:
   # and the 3 argument form where all status goes into the listing file.
   # We do the 3 argument form with a simple "os8" script command.
   
-  def pal8_command (self, line:str, script_file:typing.TextIO) -> str:
+  def pal8_command (self, line:str, script_file:TextIO) -> str:
     if self.verbose: print("Running PAL8 on: " + line)
     reply = self.check_and_run("pal8", "R PAL8", script_file)
     if reply == -1: return "die"
@@ -1621,7 +1621,7 @@ class OS8Script:
   # Although all commands are called with the script_file from the main loop,
   # our call to check_and_run doesn't use it.
 
-  def ocomp_command (self, line:str, script_file:typing.Union[None,typing.TextIO]) -> str:
+  def ocomp_command (self, line:str, script_file:Union[None,TextIO]) -> str:
     if self.verbose: print("Running OCOMP on: " + line)
     reply = self.check_and_run("ocomp", "R OCOMP", script_file)
     if reply == -1: return "die"
@@ -1678,13 +1678,13 @@ class OS8Script:
   
   #### begin_command ###################################################
   
-  def begin_command (self, line:str, script_file:typing.TextIO) -> str:
+  def begin_command (self, line:str, script_file:TextIO) -> str:
     if not self.booted:
       print("Cannot execute begin subcommand block at line " + \
         str(self.line_ct_stack[0]) + ". OS/8 has not been booted.")
       return "die"
 
-    sub_commands:dict[str,Callable[[str, typing.TextIO],str]] = {
+    sub_commands:dict[str,Callable[[str, TextIO],str]] = {
       "build": self.build_subcomm,
       "cdprog": self.cdprog_subcomm}
   
@@ -1714,7 +1714,7 @@ class OS8Script:
   # Use RU not R because we will save it.
   # Allow specifying WHICH version of build on the command line.
   
-  def build_subcomm (self, old_line:str, script_file:typing.TextIO) -> str:
+  def build_subcomm (self, old_line:str, script_file:TextIO) -> str:
     os8_comm = "RU " + old_line
     if self.verbose:
       print("Line " + str(self.line_ct_stack[0]) + ": " + os8_comm)
@@ -1885,7 +1885,7 @@ class OS8Script:
   # Cycle through OS/8 command decoder with the command specified
   # in the argument.
   
-  def cdprog_subcomm (self, old_line:str, script_file:typing.TextIO) -> str:
+  def cdprog_subcomm (self, old_line:str, script_file:TextIO) -> str:
     os8_comm = "RU " + old_line
     end_str = "cdprog " + old_line
     if self.verbose:

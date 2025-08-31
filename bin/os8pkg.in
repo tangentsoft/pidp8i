@@ -36,6 +36,7 @@
 # Bring in just the basics so we can bring in our local modules
 import os
 import sys
+from typing import TextIO
 
 sys.path.insert (0, os.path.dirname (__file__) + '/../lib')
 sys.path.insert (0, os.getcwd () + '/lib')
@@ -226,7 +227,7 @@ def run_builder (pkg_name:str, pspec:dict[str,list[str]], args:argparse.Namespac
 # suitable for submission to os8-run
 #
 
-def script_merge (pspec:dict[str,list[str]], pkg_name:str, args:argparse.Namespace, inc_file:typing.TextIO):
+def script_merge (pspec:dict[str,list[str]], pkg_name:str, args:argparse.Namespace, inc_file:TextIO):
   if len(pspec["outputs:"]) == 0:
     print ("Nothing to install from package " + pkg_name)
     return

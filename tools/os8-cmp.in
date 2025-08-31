@@ -76,7 +76,7 @@ _os8_partitions = {"RK": ["A", "B"]}
 #### parse_attach ######################################################
 # Parser for OS/8 attach spec.
 
-def parse_attach (action_plan:ActionPlan, match:typing.Match[str], imagename:str):
+def parse_attach (action_plan:ActionPlan, match:Match[str], imagename:str):
   if match.group(2) == None or match.group(2) == "":
     abort_prog ("Need unit number for: " + match.group(1) + ".")
 

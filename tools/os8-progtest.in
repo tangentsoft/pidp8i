@@ -50,6 +50,7 @@ import re
 import argparse
 import yaml
 from time import sleep
+from typing import Union, Optional
 
 
 #### GLOBALS AND CONSTANTS #############################################
@@ -146,7 +147,7 @@ def start_os8(targ_path:str, args:argparse.Namespace) -> OS8Script:
 # Cleanup any state in os8 and any scratch files in POSIX and exit
 # with provided status.
 
-def clean_quit (os8:typing.Union[None,OS8Script], status:int, args:argparse.Namespace):
+def clean_quit (os8:Union[None,OS8Script], status:int, args:argparse.Namespace):
   # After all scripts are done, we remove any scratch files,
   # detach any mounted devices, and shut down simh gracefully.
 
@@ -185,7 +186,7 @@ def main ():
 
   args = parser.parse_args()
   
-  os8: typing.Optional[OS8Script] = None
+  os8: Optional[OS8Script] = None
 
   targ_path = dest_expand (args, args.target, _target_dir)
   if args.dry_run:
