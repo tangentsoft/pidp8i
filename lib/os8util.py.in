@@ -34,6 +34,7 @@
 # Bring in just the basics so we can bring in our local modules
 # import os
 import sys
+
 # import glob
 import re
 from typing import NoReturn, TypedDict
@@ -41,7 +42,7 @@ import argparse
 
 # Our local modules
 from pidp8i import *
-from simh   import *
+from simh import *
 
 
 #### GLOBALS AND CONSTANTS #############################################
@@ -50,7 +51,7 @@ from simh   import *
 # one slash, returning the string between the dollar sign and the
 # first slash in group 1 and the rest in group 2.
 # No whitespace in the string.
-_expandable_re = re.compile (r"^\$([^/\s]+)/(\S*)$")
+_expandable_re = re.compile(r"^\$([^/\s]+)/(\S*)$")
 
 # OS/8 file name matching regex
 _os8_file_re = re.compile(r"(\S+):(\S+)?")
@@ -62,9 +63,10 @@ _default_sys_path = dirs.os8mo + _default_sys_image
 #### abort_prog ########################################################
 # Print err_string and exit with -1 return status.
 
-def abort_prog (err_str:str) -> NoReturn:
-  print("Abort: " + err_str)
-  sys.exit(-1)
+
+def abort_prog(err_str: str) -> NoReturn:
+    print("Abort: " + err_str)
+    sys.exit(-1)
 
 
 #### AttachSpec #######################################################
@@ -75,19 +77,23 @@ def abort_prog (err_str:str) -> NoReturn:
 # unit: the unit number of the device in SIMH
 # image: the path to the image file.
 
-class AttachSpec(TypedDict, total=True):
-  simh_name:str
-  unit:str
-  image:str
 
-def default_attach_spec () -> AttachSpec:
-  return {"simh_name": "rk", "unit": "0", "image": _default_sys_path}
+class AttachSpec(TypedDict, total=True):
+    simh_name: str
+    unit: str
+    image: str
+
+
+def default_attach_spec() -> AttachSpec:
+    return {"simh_name": "rk", "unit": "0", "image": _default_sys_path}
+
 
 def empty_attach_spec() -> AttachSpec:
-  return {"simh_name": "", "unit": "", "image": ""}
-    
+    return {"simh_name": "", "unit": "", "image": ""}
+
+
 def is_empty_attach_spec(spec: AttachSpec) -> bool:
-  return (spec["simh_name"] == "" and spec["unit"] == "" and spec["image"] == "")
+    return spec["simh_name"] == "" and spec["unit"] == "" and spec["image"] == ""
 
 
 #### ActionPlan ########################################################
@@ -119,43 +125,45 @@ def is_empty_attach_spec(spec: AttachSpec) -> bool:
 # because we do globbing and variable substitutionon the POSIX paths,
 # and may do wild carding on the OS/8 filespecs.
 
+
 class ActionPlan(TypedDict, total=True):
-  sys: AttachSpec
-  mount: list[AttachSpec]
-  copy: list[list[str]]
+    sys: AttachSpec
+    mount: list[AttachSpec]
+    copy: list[list[str]]
+
 
 def empty_action_plan() -> ActionPlan:
-  return {
-    "sys": empty_attach_spec(),      
-     "mount": [],
-    "copy": []
-  }
-    
+    return {"sys": empty_attach_spec(), "mount": [], "copy": []}
+
+
 def is_empty_action_plan(plan: ActionPlan) -> bool:
-  return (
-    is_empty_attach_spec(plan["sys"]) and
-    plan["mount"] == [] and
-    plan["copy"] == []
-  )
+    return (
+        is_empty_attach_spec(plan["sys"]) and plan["mount"] == [] and plan["copy"] == []
+    )
 
 
 #### has_os8_wildcards #################################################
 # Returns True if the passed file name has OS/8 style wildcards.
 
-def has_os8_wildcards (filename:str) -> bool:
-  os8_wild_cards = "*?"
-  for char in os8_wild_cards:
-    if char in filename: return True
-  return False
+
+def has_os8_wildcards(filename: str) -> bool:
+    os8_wild_cards = "*?"
+    for char in os8_wild_cards:
+        if char in filename:
+            return True
+    return False
 
 
 #### dest_expand ########################################################
 # Return a full path based either on the --destdir option or
 # the default _pkg_obj_dir
 
-def dest_expand (args:argparse.Namespace, fname:str, default:str) -> str:
-  if args.destdir: return os.path.join(args.destdir, fname)
-  else: return  os.path.join(default, fname)
+
+def dest_expand(args: argparse.Namespace, fname: str, default: str) -> str:
+    if args.destdir:
+        return os.path.join(args.destdir, fname)
+    else:
+        return os.path.join(default, fname)
 
 
 #### is_directory ######################################################
@@ -169,33 +177,41 @@ def dest_expand (args:argparse.Namespace, fname:str, default:str) -> str:
 # device name, lacking a file name part after it.  Otherwise, we use the
 # local OS's "is a directory" path check.
 
-def is_directory(path:str,debug:bool=False) -> bool:
-  if debug: print("is_directory (" + path + ")")
-  m = re.match(_os8_file_re, path)
-  if m != None:
-    if debug: print("OS/8 Match: DEV: " + m.group(1) + ", File: " + str(m.group(2)))
-    if m.group(2) == None or m.group(2) == "": 
-      return True     # Just a device so yes it's a directory.
-    else: return False
-  if has_os8_wildcards(path):
-    if debug: print("Has wildcards.")
-    return False
-  return os.path.isdir(path)
+
+def is_directory(path: str, debug: bool = False) -> bool:
+    if debug:
+        print("is_directory (" + path + ")")
+    m = re.match(_os8_file_re, path)
+    if m != None:
+        if debug:
+            print("OS/8 Match: DEV: " + m.group(1) + ", File: " + str(m.group(2)))
+        if m.group(2) == None or m.group(2) == "":
+            return True  # Just a device so yes it's a directory.
+        else:
+            return False
+    if has_os8_wildcards(path):
+        if debug:
+            print("Has wildcards.")
+        return False
+    return os.path.isdir(path)
 
 
 #### file_list_from_expect #############################################
 # Given a block of text output by the Python Expect module used by class
 # Simh, parse it with the assumption that it contains OS/8 DIR output.
 
-def file_list_from_expect(before:str) -> list[str]:
-  file_list:list[str] = []
-  lines = before.split("\r")
-  for line in lines[1:]:    # First line is our command. Skip it.
-    line = line.strip()
-    if line == "": continue
-    m = re.match(r"(\S+)\s*\.(\S+)", line)
-    if m == None: continue
-    # if debug_arg: print("file_list_from_expect: group 1: " + m.group(1) + ", group 2: " + m.group(2))
-    fname = m.group(1) + "." + m.group(2)
-    file_list.append(fname)
-  return file_list
+
+def file_list_from_expect(before: str) -> list[str]:
+    file_list: list[str] = []
+    lines = before.split("\r")
+    for line in lines[1:]:  # First line is our command. Skip it.
+        line = line.strip()
+        if line == "":
+            continue
+        m = re.match(r"(\S+)\s*\.(\S+)", line)
+        if m == None:
+            continue
+        # if debug_arg: print("file_list_from_expect: group 1: " + m.group(1) + ", group 2: " + m.group(2))
+        fname = m.group(1) + "." + m.group(2)
+        file_list.append(fname)
+    return file_list
