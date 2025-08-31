@@ -5,6 +5,34 @@ some rules and hints to keep in mind while you work.
 
 [home]: https://tangentsoft.com/pidp8i/
 
+## Table of Contents
+
+- [Getting Started with Fossil](#gs-fossil)
+- [Fossil Anonymous Access](#fossil-anon)
+  - [One-Step Clone-and-Open](#one-step-open)
+  - [Open from URI](#open-uri)
+  - [Separate Clone and Open](#sep-clone-open)
+- [Fossil Developer Access](#login)
+- [Getting Developer Access](#gda)
+- [Working with Existing Tags and Branches](#tags)
+- [Creating Branches](#branching)
+- [Special Branches](#special)
+- [Developer Discussion Forum](#forum)
+- [Debug Builds](#debug)
+- [Manipulating the Build System Source Files](#build-system)
+- [Directory Structure](#dirs)
+- [Submitting Patches](#patches)
+  - Bundles Instead of Patches
+  - Contribution Licensing
+  - [Can I Use GitHub Instead?](#ghm)
+- [The PiDP-8/I Software Project Code Style Rules](#code-style)
+  - [C Source Code](#c-style)
+  - [Python Source Code](#python-style)
+    - [Adding a new Python file](#python-add-file)
+  - [Plain Text Files](#text-style)
+- [Ticket Workflow](#tickets)
+- [License](#license)
+
 
 ## <a id="gs-fossil"></a> Getting Started with Fossil
 
@@ -770,7 +798,7 @@ Fossil, not via GitHub.
 Every code base should have a common code style. Love it or
 hate it, here are PiDP-8/I’s current code style rules:
 
-**C Source Code**
+### <a id="c-style"></a> C Source Code
 
 File types: `*.c`, `*.h`, `*.c.in`
 
@@ -881,7 +909,47 @@ of its source files:
 [indent]: http://linux.die.net/man/1/indent
 
 
-**Plain Text Files**
+### <a id="python-style"></a> Python Source Code
+
+File types: `*.py.in`
+
+*   Spaces for indents, size 2.
+*   Unix line endings.
+*   First two lines in every `.py.in` file must be:
+
+        #!/usr/bin/env python3
+        # -*- coding: utf-8 -*-
+
+*   Use direct imports from the `typing` module (`from typing import List, Dict, Optional`) rather than `import typing`.
+*   Keep functions small and cohesive; prefer readability over cleverness.
+*   Follow existing naming and structural conventions within this codebase.
+
+#### <a id="python-add-file"></a> Adding a new Python file
+
+All Python source in this project is preprocessed at build time.  
+To add a new file:
+
+1. Create `lib/yourfile.py.in` with the correct shebang and encoding header shown above.
+2. Add it to the **input files list** in `Makefile.in`. Example:
+
+    ```diff
+       @srcdir@/lib/os8script.py.in \
+    +  @srcdir@/lib/os8util.py.in \
+       @srcdir@/lib/simh.py.in \
+    ```
+
+3. Register it with the build system in `auto.def`. Example:
+
+    ```diff
+     make-template lib/os8script.py.in
+    +make-template lib/os8util.py.in
+     make-template lib/pidp8i/__init__.py.in
+    ```
+
+This ensures your new Python file is processed correctly during the build and installed along with the rest of the software.
+
+
+### <a id="text-style"></a> Plain Text Files
 
 File types: `*.md`, `*.txt`
 
