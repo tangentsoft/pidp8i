@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/usr/bin/env @PYCMD@
 # -*- coding: utf-8 -*-
 ########################################################################
 # Compare the files on two OS/8 media images by extracting
