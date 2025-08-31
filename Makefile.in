@@ -295,6 +295,7 @@ INFILES = \
 	@srcdir@/boot/7.script.in \
 	@srcdir@/boot/run.script.in \
 	@srcdir@/boot/run-v3f.script.in \
+	@srcdir@/boot/run-ock.script.in \
 	@srcdir@/boot/tss8.script.in \
 	@srcdir@/etc/pidp8i.service.in \
 	@srcdir@/etc/sudoers.in \
@@ -639,6 +640,9 @@ run: $(PIDP8I_SIM)
 
 runf run-v3f: $(PIDP8I_SIM) $(V3F_BOOT_TAPE)
 	$(PIDP8I_SIM) boot/run-v3f.script
+
+run-ock: $(PIDP8I_SIM) $(OCK_RUNTIME)
+	$(PIDP8I_SIM) boot/run-ock.script
 
 run-tss8: $(PIDP8I_SIM)
 	$(PIDP8I_SIM) boot/tss8.script
