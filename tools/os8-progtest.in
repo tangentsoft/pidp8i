@@ -323,12 +323,12 @@ def main():
                         reply = os8.simh.child.expect(replies, timeout=_timeout)  # type: ignore Confirmed os8 never None here.
                         if args.debug > 4:
                             print("Matched: " + replies[reply])
-                            os8.simh.dbg_before(
+                            os8.simh.dbg_before(  # pyright: ignore[reportPossiblyUnboundVariable] # type: ignore Confirmed os8 never None here.
                                 "\tbefore:"
-                            )  # pyright: ignore[reportPossiblyUnboundVariable] # type: ignore Confirmed os8 never None here.
-                            os8.simh.dbg_after(
+                            )
+                            os8.simh.dbg_after(   # pyright: ignore[reportPossiblyUnboundVariable] # type: ignore Confirmed os8 never None here.
                                 "\tafter:"
-                            )  # pyright: ignore[reportPossiblyUnboundVariable] # type: ignore Confirmed os8 never None here.
+                            )
                     except pexpect.exceptions.TIMEOUT:
                         print(
                             program
@@ -337,9 +337,9 @@ def main():
                             + " seconds."
                         )
                         print("\tExpecting: {" + str(replies) + "}")
-                        os8.simh.dbg_before(
+                        os8.simh.dbg_before(  # pyright: ignore[reportPossiblyUnboundVariable] # type: ignore Confirmed os8 never None here.
                             "\tGot before:"
-                        )  # pyright: ignore[reportPossiblyUnboundVariable] # type: ignore Confirmed os8 never None here.
+                        ) 
                         next_state = "fail"
                         continue
 
