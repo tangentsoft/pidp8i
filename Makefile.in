@@ -304,6 +304,7 @@ INFILES = \
 	@srcdir@/lib/os8util.py.in \
 	@srcdir@/lib/simh.py.in \
 	@srcdir@/lib/pidp8i/util.py \
+	@srcdir@/examples/host/class-os8script-demo.py.in \
 	@srcdir@/src/pidp8i/gpio-common.c.in \
 	@srcdir@/tools/simh-bisect.in \
 	@srcdir@/tools/simh-update.in \

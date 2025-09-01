@@ -1,4 +1,5 @@
-#!/usr/bin/env python3
+#!/usr/bin/env @PYCMD@
+# -*- coding: utf-8 -*-
 
 # Demo program for using class-OS8Script.
 #

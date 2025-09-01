@@ -655,6 +655,7 @@ make-template lib/pidp8i/dirs.py.in
 make-template lib/pidp8i/ips.py.in
 make-template lib/pidp8i/util.py.in
 make-template lib/simh.py.in
+make-template examples/host/class-os8script-demo.py.in
 make-template bin/os8pkg.in
 make-template tools/os8-progtest.in
 make-template media/os8/init.tx.in
