@@ -510,7 +510,7 @@ class Simh:
     # If we issue a command that enters os8 context, set context "os8".
     # It is up to the caller to then do an expect to confirm success.
 
-    def simh_send_line(self, cmd: str, debug: bool = True):
+    def simh_send_line(self, cmd: str, debug: bool = False):
         if debug:
             print("Context: " + self._context)
         if self._context != "simh":
