@@ -84,15 +84,17 @@ up the environment.
 
 The following will include the libraries you need:
 
-    import os
-    import sys
-    sys.path.insert (0, os.path.dirname (__file__) + '/../lib')
-    sys.path.insert (0, os.getcwd () + '/lib')
+```python
+import os
+import sys
 
-    from pidp8i import *
-    from simh   import *
-    from os8script import *
+sys.path.insert(0, os.path.dirname(__file__) + "/../lib")
+sys.path.insert(0, os.getcwd() + "/lib")
 
+from pidp8i import *
+from simh import *
+from os8script import *
+```
 
 The setup steps:
 
@@ -143,15 +145,17 @@ find the image file to boot.
 filename has been successfully opened.  This method allows creation
 of in-memory file handles using the `io` library. For example:
 
-    import io
+```python
+import io
 
-    _test_script =  """
-    enable transcript
-    os8 DIR
-    """
+_test_script = """
+enable transcript
+os8 DIR
+"""
 
-    script_file = io.StringIO(_test_script)
-    os8.run_script_handle(script_file)
+script_file = io.StringIO(_test_script)
+os8.run_script_handle(script_file)
+```
 
 Otherwise you do direct calls into the API
 
@@ -620,24 +624,27 @@ Unknown `$var` references are left unchanged.
 #### Example (with a script context)
 
 Python code:
+```python
+from pidp8i import dirs, util
 
-    from pidp8i import dirs, util
 
-    class OS8Script:
-      def __init__(self, lang_version: str):
+class OS8Script:
+    def __init__(self, lang_version: str):
         self.lang_version = lang_version
 
-      def print_command(self, line: str):
+    def print_command(self, line: str):
         # allow $version substitution in addition to dirs._EXPANSIONS
         expanded = util.expand_message(line, extra={"version": self.lang_version})
         print(expanded)
 
-    script = OS8Script(lang_version="1.0")
-    script.print_command("Running $version from $build/os8")
+
+script = OS8Script(lang_version="1.0")
+script.print_command("Running $version from $build/os8")
+```
 
 Output:
 
-    Running V3D-18 from /absolute/path/to/build/os8
+    Running 1.0 from /absolute/path/to/build/os8
 
 
 ### `print_command`

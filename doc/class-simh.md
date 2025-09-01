@@ -41,13 +41,16 @@ library path, you must modify that path to allow your script to find
 these components. Simply copy this invocation block into the top of your
 script:
 
-    import os
-    import sys
-    sys.path.insert (0, os.path.dirname (__file__) + '/../lib')
-    sys.path.insert (0, os.getcwd () + '/lib')
+```python
+import os
+import sys
 
-    from pidp8i import *
-    from simh   import *
+sys.path.insert(0, os.path.dirname(__file__) + "/../lib")
+sys.path.insert(0, os.getcwd() + "/lib")
+
+from pidp8i import *
+from simh import *
+```
 
 That adjusts the path, then imports all of the generic functionality
 from the PiDP-8/I `lib` directory into the current namespace.
@@ -62,7 +65,9 @@ installed it somewhere else, you'll need to adjust these paths.
 The first thing we'll do is start SIMH as a child process of our
 Python script under control of an instance of `class Simh`:
 
-    s = Simh(dirs.build)
+```python
+s = Simh(dirs.build)
+```
 
 We call that instance `s` for short, because we will be calling its
 methods a lot in this script. 
@@ -97,13 +102,20 @@ started if it isn’t needed.
 The next step is to tell the `s` object where to send its logging
 output:
 
-    s.set_logfile (os.fdopen (sys.stdout.fileno (), 'w', 0))
+```python
+s.set_logfile(os.fdopen(sys.stdout.fileno(), "w", 0))
+```
 
 Contrast the corresponding line in `os8-run` which chooses whether to send
 logging output to the console or to a log file:
 
-    s.set_logfile (open (dirs.log + 'os8-run' + '.log', 'a') \
-        if not VERY_VERBOSE else os.fdopen (sys.stdout.fileno (), 'w', 0))
+```python
+s.set_logfile(
+    open(dirs.log + "os8-run" + ".log", "a")
+    if not VERY_VERBOSE
+    else os.fdopen(sys.stdout.fileno(), "w", 0)
+)
+```
 
 Note that this more complicated scheme appends to the log file instead
 of overwriting it because there are cases where `os8-run` gets run
@@ -147,24 +159,23 @@ twice, once for OS/8 replies and once for SIMH replies.
 
 You can use the Simh class replies or define some for yourself. Example:
 
-```
-from typing import Pattern             # Implement strong type checking style
+```python
+from typing import Pattern  # Implement strong type checking style
 
-my_replies:list[tuple[str, str, bool]] = [
-  ("Sample Reply", r"Sample Reply\s+.*\n$", "False"),
-  ("Fatal Error", r"Fatal error was\s+.*\n$", "True")
+my_replies: list[tuple[str, str, bool]] = [
+    ("Sample Reply", r"Sample Reply\s+.*\n$", "False"),
+    ("Fatal Error", r"Fatal error was\s+.*\n$", "True"),
 ]
 
-my_replies_rex:list[Pattern[str]] = []
+my_replies_rex: list[Pattern[str]] = []
 for item in my_replies:
-   my_replies_rex.append(re.compile(item[1]))
-
+    my_replies_rex.append(re.compile(item[1]))
 ```
 
 Often you want your replies in addition to the errors you might
 want from OS/8.  In that case you'd do something like:
 
-```
+```python
 my_replies.extend(s.os8_replies)
 ```
 Of course the extend would appear before the computation of
@@ -187,7 +198,7 @@ optional debug flag. These scripts can be difficult to debug.)
 To see if the reply from running a command that would reply with
 `my_replies` the code would be:
 
-```
+```python
 s.test_result(reply, "Fatal Error", my_replies, "myfunc")
 ```
 
@@ -206,7 +217,7 @@ For SIMH and OS/8 command testing, there are convenience wrappers, `simh_test_re
 and `os8_test_result` that use the relevant array so you don't have to keep typing it.
 So the following two are equivalent:
 
-```
+```python
 s.test_result(reply, "Prompt", s.simh_replies, "myfunc", debug=True)
 
 s.simh_test_result(reply, "Prompt", "myfunc", debug=True)
@@ -225,19 +236,23 @@ the input media for `os8-run`.
 
 This snippet shows how to use it:
 
-    rk = os.path.join (dirs.os8mo, 'v3d.rk05')
-    if not os.path.isfile (rk):
-        print "Could not find " + rk + "; OS/8 media not yet built?"
-        exit (1)
+```python
+rk = os.path.join(dirs.os8mo, "v3d.rk05")
+if not os.path.isfile(rk):
+    print("Could not find " + rk + "; OS/8 media not yet built?")
+    exit(1)
+```
 
 Now we attach the RK05 disk image to the PiDP-8/I simulator found by the
 `simh` object and boot from it:
 
-    print "Booting " + rk + "..."
-    s.simh_cmd ("att rk0 " + rk)
-    s.simh_test_result (reply, "Prompt", "main 1")
-    reply = s.simh_cmd ("boot rk0", s.os8_replies_rex)
-    s.os8_test_result (reply, "Monitor Prompt", "main 2")
+```python
+print("Booting " + rk + "...")
+s.simh_cmd("att rk0 " + rk)
+s.simh_test_result(reply, "Prompt", "main 1")
+reply = s.simh_cmd("boot rk0", s.os8_replies_rex)
+s.os8_test_result(reply, "Monitor Prompt", "main 2")
+```
 
 A couple subtle points:  We issued a command to SIMH to attach the rk0
 device. If we didn't get the SIMH prompt back, `simh_test_result` would
@@ -252,9 +267,10 @@ the panoply of replies would more likely be from the OS/8 list.
 After the simulator starts up, and we've confirmed we've got our
 OS/8 monitor prompt as a result, we send the first OS/8 command to start our demo.
 
-    s.os8_cmd ("R TECO")
-    s.os8_test_result (reply, "Command Decoder Prompt", "main 2")
-
+```python
+s.os8_cmd("R TECO")
+s.os8_test_result(reply, "Command Decoder Prompt", "main 2")
+```
 
 
 The bulk of `teco-pi-demo` consists of more calls to `simh.os8_cmd`
@@ -303,23 +319,23 @@ Here is the implementation of `os8_ctrl_c` as an example if you
 need to run a sub-program with a different interrupt character:
 
 
-```
-  #### os8_ctrl_c ##################################################
-  # Return to OS/8 monitor using the ^C given escape character.
-  # We need to listen for the ^C echo or else cfm_monitor gets confused.
-  # Confirm we got our monitor prompt.
-  # Optional caller argument enables a message if escape failed.
-  # Note: OS/8 will respond to this escape IMMEDIATELY,
-  # even if it has pending output.
-  # You will need to make sure all pending output is in
-  # a known state and the running program is quiescent
-  # before calling this method. Otherwise pexpect may get lost.
+```python
+#### os8_ctrl_c ##################################################
+# Return to OS/8 monitor using the ^C given escape character.
+# We need to listen for the ^C echo or else cfm_monitor gets confused.
+# Confirm we got our monitor prompt.
+# Optional caller argument enables a message if escape failed.
+# Note: OS/8 will respond to this escape IMMEDIATELY,
+# even if it has pending output.
+# You will need to make sure all pending output is in
+# a known state and the running program is quiescent
+# before calling this method. Otherwise pexpect may get lost.
 
-  def os8_ctrl_c (self, caller:str = "", debug:bool=False) -> bool:
-    self.os8_send_ctrl ("c")
+
+def os8_ctrl_c(self, caller: str = "", debug: bool = False) -> bool:
+    self.os8_send_ctrl("c")
     self.child.expect(r"\^C")
-    return self.os8_cfm_monitor (caller)
-
+    return self.os8_cfm_monitor(caller)
 ```
 
 ### Sending Control Characters
@@ -353,7 +369,9 @@ The cleanest way to explicitly escape from OS/8 to SIMH
 is to call `esc_to_simh`. It manages the context switch, and tests
 to see that you got the SIMH prompt.  Example:
 
-    esc_to_simh()
+```python
+esc_to_simh()
+```
 
 Subtle points:  Calling  `simh_cmd` will leave you in SIMH. You will
 need to resume OS/8 explicitly.  There are a variety of ways
@@ -380,17 +398,17 @@ reboots.
 It's important to check that you got your OS/8 prompt so the recommended
 code looks like this:
 
-```
-    reply = s.simh_cmd ("boot rk0", my_replies_rex)
-    s.os8_test_result (reply, "Monitor Prompt", "myprog")
+```python
+reply = s.simh_cmd("boot rk0", my_replies_rex)
+s.os8_test_result(reply, "Monitor Prompt", "myprog")
 ```
 
 ### Continuing
 
 The way `teco-pi-demo` does it is to send a `cont` command to SIMH:
 
-```
-    s.send_line ('cont')
+```python
+s.send_line("cont")
 ```
 
 A previous version of the Simh class would sometime hang the
@@ -413,7 +431,9 @@ It then uses `os8_test_result` to confirm that it got a monitor prompt.
 `simh_restart_os8` has an optional `caller` argument to make it
 quick and easy to print an error if returning to the monitor failed.
 
-    s.simh_restart_os8 (caller = "myprog")
+```python
+s.simh_restart_os8(caller="myprog")
+```
 
 `os8-run` uses this option extensively.
 
@@ -450,11 +470,10 @@ detach all devices to make sure any buffered output is flushed.
 You need to test for the SIMH prompt to make sure you've succeeded.
 
 
-```
-  s.simh_cmd ("detach all")
-  s.simh_test_result(reply, "Prompt", my_replies_rex, "myprog")
-  s.child.sendline("quit")
-
+```python
+s.simh_cmd("detach all")
+s.simh_test_result(reply, "Prompt", my_replies_rex, "myprog")
+s.child.sendline("quit")
 ```
 
 

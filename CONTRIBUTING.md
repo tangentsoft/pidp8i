@@ -913,40 +913,90 @@ of its source files:
 
 File types: `*.py.in`
 
-*   Spaces for indents, size 2.
-*   Unix line endings.
-*   First two lines in every `.py.in` file must be:
+*   All Python source files are stored as `.py.in`. These are
+    pre-processed at build time to produce `.py` files. Every
+    `.py.in` file must begin with these two lines:
 
-        #!/usr/bin/env python3
-        # -*- coding: utf-8 -*-
+    ```python
+    #!/usr/bin/env @PYCMD@
+    # -*- coding: utf-8 -*-
+    ```
 
-*   Use direct imports from the `typing` module (`from typing import List, Dict, Optional`) rather than `import typing`.
-*   Keep functions small and cohesive; prefer readability over cleverness.
-*   Follow existing naming and structural conventions within this codebase.
+    The `@PYCMD@` token is substituted at build time with the path to
+    the Python interpreter configured for the project. This ensures
+    portability across systems without hard-coding `python3`.
+
+*   Code style is enforced with [Black][black]. Run it before
+    committing any Python code:
+
+    ```sh
+    black .
+    ```
+
+    Do not make manual tweaks after running Black; its style is
+    considered final. The default Black line length (88
+    characters) applies.
+
+*   Example code blocks in Markdown or other documentation must
+    also reflect Black formatting so that examples match the
+    project’s actual source style.
+
+*   For typing, prefer direct imports from the `typing` module,
+    e.g.:
+
+    ```python
+    from typing import List, Dict
+    ```
+
+    rather than `import typing` followed by `typing.List`.
+
 
 #### <a id="python-add-file"></a> Adding a new Python file
 
-All Python source in this project is preprocessed at build time.  
-To add a new file:
+To add a new Python source file to the project:
 
-1. Create `lib/yourfile.py.in` with the correct shebang and encoding header shown above.
-2. Add it to the **input files list** in `Makefile.in`. Example:
+1. Create a `.py.in` file. All such files **must** begin with:
 
-    ```diff
-       @srcdir@/lib/os8script.py.in \
-    +  @srcdir@/lib/os8util.py.in \
-       @srcdir@/lib/simh.py.in \
+    ```python
+    #!/usr/bin/env @PYCMD@
+    # -*- coding: utf-8 -*-
     ```
 
-3. Register it with the build system in `auto.def`. Example:
+    These lines ensure the correct interpreter is used and that the
+    source is UTF-8 encoded.
+
+2. Add the new `.py.in` file to `Makefile.in` and `auto.def`. For
+   example:
 
     ```diff
-     make-template lib/os8script.py.in
-    +make-template lib/os8util.py.in
-     make-template lib/pidp8i/__init__.py.in
-    ```
+     Index: Makefile.in
+     ==================================================================
+     --- Makefile.in
+     +++ Makefile.in
+     @@ ...
+      @srcdir@/lib/os8script.py.in \
+     +@srcdir@/lib/os8util.py.in \
+      @srcdir@/lib/simh.py.in \
+     ```
 
-This ensures your new Python file is processed correctly during the build and installed along with the rest of the software.
+    ```diff
+     Index: auto.def
+     ==================================================================
+     --- auto.def
+     +++ auto.def
+     @@ ...
+      make-template lib/os8script.py.in
+     +make-template lib/os8util.py.in
+      make-template lib/simh.py.in
+     ```
+
+3. Run `./configure` again so the new templates are recognized.
+
+4. Verify that the generated `.py` file builds and runs correctly.
+
+5. Format your file with [Black][black] before committing.
+
+[black]: https://black.readthedocs.io/en/stable/
 
 
 ### <a id="text-style"></a> Plain Text Files
