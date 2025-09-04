@@ -34,4 +34,6 @@
 # authorization from those authors.
 ########################################################################
 
-__all__ = [ 'dirs', 'ips', 'os8opts' ]
+from . import dirs, ips, os8opts
+
+__all__ = ["dirs", "ips", "os8opts"]

@@ -5,6 +5,34 @@ some rules and hints to keep in mind while you work.
 
 [home]: https://tangentsoft.com/pidp8i/
 
+## Table of Contents
+
+- [Getting Started with Fossil](#gs-fossil)
+- [Fossil Anonymous Access](#fossil-anon)
+  - [One-Step Clone-and-Open](#one-step-open)
+  - [Open from URI](#open-uri)
+  - [Separate Clone and Open](#sep-clone-open)
+- [Fossil Developer Access](#login)
+- [Getting Developer Access](#gda)
+- [Working with Existing Tags and Branches](#tags)
+- [Creating Branches](#branching)
+- [Special Branches](#special)
+- [Developer Discussion Forum](#forum)
+- [Debug Builds](#debug)
+- [Manipulating the Build System Source Files](#build-system)
+- [Directory Structure](#dirs)
+- [Submitting Patches](#patches)
+  - Bundles Instead of Patches
+  - Contribution Licensing
+  - [Can I Use GitHub Instead?](#ghm)
+- [The PiDP-8/I Software Project Code Style Rules](#code-style)
+  - [C Source Code](#c-style)
+  - [Python Source Code](#python-style)
+    - [Adding a new Python file](#python-add-file)
+  - [Plain Text Files](#text-style)
+- [Ticket Workflow](#tickets)
+- [License](#license)
+
 
 ## <a id="gs-fossil"></a> Getting Started with Fossil
 
@@ -770,7 +798,7 @@ Fossil, not via GitHub.
 Every code base should have a common code style. Love it or
 hate it, here are PiDP-8/I’s current code style rules:
 
-**C Source Code**
+### <a id="c-style"></a> C Source Code
 
 File types: `*.c`, `*.h`, `*.c.in`
 
@@ -881,7 +909,97 @@ of its source files:
 [indent]: http://linux.die.net/man/1/indent
 
 
-**Plain Text Files**
+### <a id="python-style"></a> Python Source Code
+
+File types: `*.py.in`
+
+*   All Python source files are stored as `.py.in`. These are
+    pre-processed at build time to produce `.py` files. Every
+    `.py.in` file must begin with these two lines:
+
+    ```python
+    #!/usr/bin/env @PYCMD@
+    # -*- coding: utf-8 -*-
+    ```
+
+    The `@PYCMD@` token is substituted at build time with the path to
+    the Python interpreter configured for the project. This ensures
+    portability across systems without hard-coding `python3`.
+
+*   Code style is enforced with [Black][black]. Run it before
+    committing any Python code:
+
+    ```sh
+    black .
+    ```
+
+    Do not make manual tweaks after running Black; its style is
+    considered final. The default Black line length (88
+    characters) applies.
+
+*   Example code blocks in Markdown or other documentation must
+    also reflect Black formatting so that examples match the
+    project’s actual source style.
+
+*   For typing, prefer direct imports from the `typing` module,
+    e.g.:
+
+    ```python
+    from typing import List, Dict
+    ```
+
+    rather than `import typing` followed by `typing.List`.
+
+
+#### <a id="python-add-file"></a> Adding a new Python file
+
+To add a new Python source file to the project:
+
+1. Create a `.py.in` file. All such files **must** begin with:
+
+    ```python
+    #!/usr/bin/env @PYCMD@
+    # -*- coding: utf-8 -*-
+    ```
+
+    These lines ensure the correct interpreter is used and that the
+    source is UTF-8 encoded.
+
+2. Add the new `.py.in` file to `Makefile.in` and `auto.def`. For
+   example:
+
+    ```diff
+     Index: Makefile.in
+     ==================================================================
+     --- Makefile.in
+     +++ Makefile.in
+     @@ ...
+      @srcdir@/lib/os8script.py.in \
+     +@srcdir@/lib/os8util.py.in \
+      @srcdir@/lib/simh.py.in \
+     ```
+
+    ```diff
+     Index: auto.def
+     ==================================================================
+     --- auto.def
+     +++ auto.def
+     @@ ...
+      make-template lib/os8script.py.in
+     +make-template lib/os8util.py.in
+      make-template lib/simh.py.in
+     ```
+
+3. Run `./configure` again so the new templates are recognized.
+
+4. Verify that the generated `.py` file builds and runs correctly.
+
+5. Format your file with [Black][black] before committing.
+
+[black]: https://black.readthedocs.io/en/stable/
+
+
+### <a id="text-style"></a> Plain Text Files
 
 File types: `*.md`, `*.txt`
 
