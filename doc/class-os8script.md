@@ -1,8 +1,8 @@
-# class os8script: A high-level interface to OS/8 under SIMH
+# class OS8Script: A high-level interface to OS/8 under SIMH
 
 ## Introduction
 
-This class is a higher level abstraction above the class simh.
+This class is a higher level abstraction above the class Simh.
 
 An understanding of that class as documented in [doc/class-simh.md][class-simh-doc]
 is a helpful to working with this class.
@@ -25,7 +25,7 @@ utility, is to allow creation of arbitrary state machines that engage
 in complex program dialogs so as to permit programmed, run-time
 testing of functionality under OS/8.
 
-This document describes the class os8script API with an eye to assisting
+This document describes the class OS8Script API with an eye to assisting
 the development of stand-alone programs that use it.  A complete demo
 program implementing a complex dialog is provided.
 
@@ -33,7 +33,7 @@ program implementing a complex dialog is provided.
 
 Before we describe methods to create the environment and run commands,
 it is important to learn the rules of housekeeping in the `class
-os8script` environment:
+OS8Script` environment:
 
 ### Important caveat about parallelism:
 
@@ -84,28 +84,30 @@ up the environment.
 
 The following will include the libraries you need:
 
-    import os
-    import sys
-    sys.path.insert (0, os.path.dirname (__file__) + '/../lib')
-    sys.path.insert (0, os.getcwd () + '/lib')
+```python
+import os
+import sys
 
-    from pidp8i import *
-    from simh   import *
-    from os8script import *
+sys.path.insert(0, os.path.dirname(__file__) + "/../lib")
+sys.path.insert(0, os.getcwd() + "/lib")
 
+from pidp8i import *
+from simh import *
+from os8script import *
+```
 
 The setup steps:
 
 1. Using the argparse library is recommended to create an args structure containing
 the parsed command line arguments.
 
-2. Create the simh object that will do the work.
+2. Create the Simh object that will do the work.
 
-3. Create the os8script object that calls to the simh object.
+3. Create the OS8Script object that calls to the Simh object.
 
-The creation method, `os8script` takes up to 5 arguments:
+The creation method, `OS8Script` takes up to 5 arguments:
 
-* `simh`: The `simh`: object that will host SIMH.  See [class-simh.md][simh-class-doc].
+* `simh`: The `Simh`: object that will host SIMH.  See [class-simh.md][simh-class-doc].
 * `enabled_options`: List of initial options enabled for interpreting script commands.
 * `disabled_options`: List of initial options disabled for interpreting script commands.
 * `verbose`: Optional argument enabling verbose output. Default value of `False`.
@@ -143,29 +145,31 @@ find the image file to boot.
 filename has been successfully opened.  This method allows creation
 of in-memory file handles using the `io` library. For example:
 
-    import io
+```python
+import io
 
-    _test_script =  """
-    enable transcript
-    os8 DIR
-    """
+_test_script = """
+enable transcript
+os8 DIR
+"""
 
-    script_file = io.StringIO(_test_script)
-    os8.run_script_handle(script_file)
+script_file = io.StringIO(_test_script)
+os8.run_script_handle(script_file)
+```
 
 Otherwise you do direct calls into the API
 
 ### Environment check and command startup
 
 The single most important idea to learn in producing a reliable
-program using class os8script is the notion of **The Current Context
-and State of the os8script Environment**.
+program using class OS8Script is the notion of **The Current Context
+and State of the OS8Script Environment**.
 
-The `os8script` class is careful to validate that OS/8 is booted and
+The `OS8Script` class is careful to validate that OS/8 is booted and
 active before submitting strings that it expects will be interpreted
 by the OS/8 Keyboard Monitor.  It is careful to escape out to SIMH
 when sending strings it expects will be interpreted as SIMH commands.
-The instantiated `os8script` can be thought of as a set of layered
+The instantiated `OS8Script` can be thought of as a set of layered
 state machines:
 
 * SIMH starts off at its command level,
@@ -177,11 +181,11 @@ state machines:
 To issue more SIMH commands after that you have to escape out
 of OS/8, but then return to OS/8 and continue running the program
 
-When you run a complex command with `os8script` class, you will be
+When you run a complex command with `OS8Script` class, you will be
 writing a state machine that will need to return to OS/8 when it is
 finished.
 
-The `os8script` class provides `check_and_run` as a high level startup
+The `OS8Script` class provides `check_and_run` as a high level startup
 method that confirms all is well to run your desired OS/8 command from
 the Keyboard Monitor.  It will:
 
@@ -203,7 +207,7 @@ more complex dialog. `check-and-run` takes three mandatory arguments:
   Often this argument is simply the empty string.
 
 It takes one optional argument, an array of match regular expressions, as managed
-by the [`intern_replies`](#intern_replies) method of class simh.  If this argument is
+by the [`intern_replies`](#intern_replies) method of class Simh.  If this argument is
 not provided, the default replies array for OS/8 is used.
 
 For example:
@@ -213,7 +217,7 @@ For example:
 Using this method is not required, but is an easy way to start up an
 OS/8 command.
 
-After startup you use the interface methods to Python expect in the `simh` class
+After startup you use the interface methods to Python expect in the `Simh` class
 to engage in the command dialog:
 
 Send a string and look for results:
@@ -227,19 +231,19 @@ Send a string and leave it to another call to look for results:
 
 Look for results:
 
-* `_child_expect`
+* `child_expect`
 
 ### Using expect
 
 The Python `pexpect` library for expect allows passing in an array of responses,
 and returns the array index of what was matched.
 
-The class `simh` library contains a table of all the normal and error
+The class `Simh` library contains a table of all the normal and error
 replies that the OS/8 Keyboard Monitor and Command Decoder are known to emit
-in `_os8_replies` and pre-compiled regular expressions for each one in
-`_os8_replies_rex`.
+in `os8_replies` and pre-compiled regular expressions for each one in
+`_s8_replies_rex`.
 
-<a id="intern_replies"></a>Class `os8script` has a method
+<a id="intern_replies"></a>Class `OS8Script` has a method
 `intern_replies` that allows management of additional tables by name,
 allowing, for example the `build_command` state machine to create a
 table with replies from the `BUILD` command **in addition to** all the
@@ -250,14 +254,14 @@ OS/8 replies.
 * `name`: The name of the new reply table.  If a table of that name already exists
 return `False`.
 
-* `replies`: An array of 3 element arrays with the replies. Described below.
+* `replies`: An array of 3 element tuples with the replies. Described below.
 
 * `with_os8`: A boolean flag. True if the array of replies is in addition to
 the OS/8 replies. False if the array of replies is instead of OS/8 replies.
 This allows fine control of the dialog. Sometimes you want to test for just
 the program output. Sometimes you want to also detect OS/8 responses.
 
-#### The `replies` array
+#### The `replies` tuple
 
 The three elemments for each member of the replies array are:
 
@@ -267,18 +271,18 @@ The three elemments for each member of the replies array are:
     Knowing this state change is helpful in establishing correct expectation about
     the state of the enviromnent.
 
-Each regular expression is compiled, and interned in the `os8script` object in
+Each regular expression is compiled, and interned in the `OS8Script` object in
 the `replies_rex` dictionary, keyed to the `name` of the `replies` array.
 The `replies_rex` dictionary is used to make sense of commands executed by calling
 either the [`check_and_run`](#check_and_run) method or the os8_cmd method in the
-simh chass.
+Simh chass.
 
-The array itself is interned in the `os8script` object in the `replies` dictionary
+The array itself is interned in the `OS8Script` object in the `replies` dictionary
 keyed to the `name` of the `replies` array.
 
 The common name is used in match tests:
 
-The `simh` object instantiated within the `os8script` object has a `test_result`
+The `Simh` object instantiated within the `OS8Script` object has a `test_result`
 method that takes four arguments:
 
 * `reply`: integer index into the array of replies.
@@ -312,7 +316,7 @@ get something like this:
 
 ## A Complete Example
 
-The [documentation for the simh class][class-simh-doc] makes reference to programs
+The [documentation for the Simh class][class-simh-doc] makes reference to programs
 in the source tree as examples.  However those were written primarily to get a job
 done, rather than as a tutorial.
 
@@ -394,7 +398,7 @@ Here is a verbose sample run:
 
 ## API reference
 
-This is an alphabetical reference of the public methods of the `os8script` class.
+This is an alphabetical reference of the public methods of the `OS8Script` class.
 
 There are setup, housekeeping and helper methods.
 
@@ -426,7 +430,7 @@ implementation of commands.  As each line is parsed, this method:
 * parses `begin` statements to enter a new begin/end level.
 * enforces `enabled` / `disabled` parsing and does the work to skip over disabled blocks.
 * parses `end` statements to pop a begin/end level.
-* returns `None` if the line in hand is empty and the caller should just exit without doing
+* returns an empty string if the line in hand is empty and the caller should just exit without doing
   anything more.
 
 ### `begin_command`
@@ -553,7 +557,7 @@ Make a graceful exit:
 ### `include_command`
 
 Allows running a script within a script to arbitrary depths.
-`line` is the name of a script file. Uses the [`path_expand`](#path_expand)
+`line` is the name of a script file. Uses the [`expand_path`](#expand_path)
 method to expand variables appearing in the path specification.
 
 ### `mount_command`
@@ -589,35 +593,59 @@ The `patch` command contains a pretty complex state machine. It knows how
 interprest patch description files as commands in either `ODT` or `FUTIL`
 to modify files under OS/8 and then save them.
 
-### <a id="path_expand"></a>`path_expand`
+### <a id="expand_path"></a>`expand_path`
 
-Helper method -- a simple minded variable substitution in a path.  A
-path beginning with a dollar sign parses the characters between the
-dollar sign and the first slash seen becomes a name to expand with a
-couple local names: $home and the anchor directories defined in
-lib/pidp8i/dirs.py.  Returns None if the expansion fails.  That
-signals the caller to fail.
+Defined in `dirs.py`.
 
-Takes one argument, a string, `path` that is parsed.
+Expands build-time and run-time destination directories using the
+`dirs` library. Recognizes the following constructs (as copied from
+the [`os8-run` Documentation][os8-run-doc]):
 
-`path_expand` knows the build-time and run-time destination
-directories and expands the following constructs using the `dirs`
-library (as copied from the [`os8-run` Documentation][os8-run-doc]):
+| Key       | Meaning                                    |
+|-----------|--------------------------------------------|
+| $build/   | The absolute path to the root of the build. |
+| $src/     | The absolute path to the root of the source. |
+| $bin/     | The directory where executables and runable image files are installed at build time |
+| $media/   | The absolute path to OS/8 media files |
+| $os8mi/   | The absolute path to OS/8 media files used as input at build time |
+| $os8mo/   | The absolute path to OS/8 media files produced as output at build time |
 
-| $build/   | The absolute path to the root of the build.
-| $src/     | The absolute path to the root of the source.
-| $bin/     | The directory where executables and runable image files are installed at build time
-| $media/   | The absolute path to OS/8 media files
-| $os8mi/   | The absolute path to OS/8 media files used as input at build time
-| $os8mo/   | The absolute path to OS/8 media files produced as output at build time
+### `message_expand`
 
-### `print_expand`
+Defined in `util.py`.
 
-Helper method -- close kin to path_expand.  Takes a string that may
-name a path substitution or the magic $version value and performs the
-appropriate value substitution.
+Helper method — close kin to `expand_path`.  
+Takes a string that may contain `$var` substitutions and replaces them with values known to `dirs`.  
 
-Takes one argument, a string, `path` that is parsed.
+Additionally, `expand_message` accepts an optional mapping of extra substitutions (for example, `{"version": "..."}`) that are applied after the standard expansions.  
+
+Unknown `$var` references are left unchanged.  
+
+#### Example (with a script context)
+
+Python code:
+```python
+from pidp8i import dirs, util
+
+
+class OS8Script:
+    def __init__(self, lang_version: str):
+        self.lang_version = lang_version
+
+    def print_command(self, line: str):
+        # allow $version substitution in addition to dirs._EXPANSIONS
+        expanded = util.expand_message(line, extra={"version": self.lang_version})
+        print(expanded)
+
+
+script = OS8Script(lang_version="1.0")
+script.print_command("Running $version from $build/os8")
+```
+
+Output:
+
+    Running 1.0 from /absolute/path/to/build/os8
+
 
 ### `print_command`
 

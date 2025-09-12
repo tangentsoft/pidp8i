@@ -301,7 +301,10 @@ INFILES = \
 	@srcdir@/etc/sudoers.in \
 	@srcdir@/etc/usb-mount@.service.in \
 	@srcdir@/lib/os8script.py.in \
+	@srcdir@/lib/os8util.py.in \
 	@srcdir@/lib/simh.py.in \
+	@srcdir@/lib/pidp8i/util.py \
+	@srcdir@/examples/host/class-os8script-demo.py.in \
 	@srcdir@/src/pidp8i/gpio-common.c.in \
 	@srcdir@/tools/simh-bisect.in \
 	@srcdir@/tools/simh-update.in \
@@ -430,7 +433,8 @@ clean:
 		$(OUTFILES) $(ADF) \
 		config.log cscope.out tags \
 		bin/*.pt bin/*.rk05 bin/*.save bin/*.tu56 bin/txt2ptp \
-		lib/*.pyc lib/*/*.pyc lib/pidp8i/dirs.py lib/pidp8i/ips.py \
+		lib/*.pyc lib/*/*.pyc lib/pidp8i/dirs.py lib/pidp8i/util.py \
+		lib/pidp8i/ips.py \
 		obj/*.log obj/*.pt obj/os8.opts obj/os8pkg/* \
 		src/config.h src/e8/e8defs.pa \
 		@srcdir@/examples/*.err
@@ -701,6 +705,7 @@ test-tmp-tools:
 V3D_DIST_SRCS := \
 	$(OS8RUN) $(PIDP8I_DIN) \
 	lib/pidp8i/dirs.py \
+	lib/pidp8i/util.py \
 	$(V3D_DIST_SCRIPT) \
 	@srcdir@/src/os8/v3d/SYSTEM/LCSYS.BI \
 	@srcdir@/src/os8/v3d/SYSTEM/UCSYS.BI \
@@ -749,6 +754,7 @@ OS8_OCK_FIV_SOURCES := \
 OS8_OCK_DIST_SRCS := \
 	$(OS8RUN) $(PIDP8I_DIN) \
 	lib/pidp8i/dirs.py \
+	lib/pidp8i/util.py \
 	$(OS8_OCK_DIST_MAKER) \
 	@srcdir@/media/os8/al-*-ba-*.tu56 \
 	@srcdir@/media/os8/subsys/*.tu56 \
@@ -799,6 +805,7 @@ $(PKGS_INCLUDE): $(OS8_PKGS_SELECTED)
 OS8_SRC_SRCS = \
 	$(OS8RUN) $(PIDP8I_DIN) \
 	lib/pidp8i/dirs.py \
+	lib/pidp8i/util.py \
 	$(V3D_SRC_SCRIPT) \
 	@srcdir@/media/os8/al-*-sa-*.tu56
 

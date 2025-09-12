@@ -1,7 +1,98 @@
 # PiDP-8/I Changes
 
+<a id="2025xxxx"></a>
+## Version 2025.xx.yy — Not yet released
+
+This release rolls up over four years of development since 2021-02-14.  
+It lists both **planned work** (not yet merged) and **highlights**
+already completed in trunk.
+
+### Planned for inclusion
+
+*   **Major Features**
+    -   Switch from `v3d` to `ock` as the default run-time OS/8
+        environment. (Prerequisite: fix the Upcase/`SET TTY NO SCOPE` bug
+        found in `ock`.)
+    -   Software support for inverted Deposit front panel switch.
+
+*   **Subsystem Updates**
+    -   Switch to Open SIMH, and update to latest version.
+        (continuing from trunk update post-2022, see `simh-open` merge).  
+        *(started 2022-08, ongoing)*
+    -   Update PalBART assembler. [branch: `palbart-update`]
+
+*   **Bug Fixes**
+    -   Fix `basic_games` package: README.md HTML corrections; update
+        `BASGAM.TX`.
+    -   Confirm and fix Upcase bug in `ock` environment.
+
+*   **Documentation**
+    -   Update UW FOCAL documentation: `FTIM`, `FPAL`.
+
+*   **Developer Tooling**
+    -   Python code updated to enforce strict type checking.
+        (continuing from `pyclean`).  
+    -   Continue refinement of Black + `blacken-docs` usage.
+        (from `pyclean` branch, merged 2025-08).
+
+*   **Pie in the Sky**
+    -   SIMH PDP-8 Family setups.
+    -   Find non-EAE UW/Focal FPP code.
+    -   Play music. See Bernhard's simulator work in  [PDP8-Lovers] PDP-8/E Simulator 2.4 plays music 2/22/22
+van der Mark simulator work and later OS/8 updates with Vince Slyngstad.
+
+
+---
+
+### Highlights (already merged into trunk)
+
+*   **Simulator Core**
+
+    -   Updated SIMH to the Open SIMH epoch (post-2022) with numerous
+        bug fixes and device improvements.
+    -   Added cycle-accurate timing support.
+    -   CPU cleanup branch merged (2023-07), simplifying core instruction
+        emulation and removing legacy cruft.
+    -   Fixed a crash in the emulated FPP when using double-precision
+        math from FORTRAN IV (contributed by Rick Murphy).
+
+*   **Platform & Hardware Support**
+
+    -   Raspberry Pi 5 is now supported (2024-11).
+    -   ILS2 interface support added (2022-09).
+
+*   **OS/8 Environment & Tools**
+
+    -   Merged `clean-os8-packs` branch (2023-03) to improve OS/8 disk
+        packaging.
+    -   Merged `cc8-merge` branch (2022-06) with alternate OS/8
+        bootscript and compiler improvements.
+    -   Fixed `os8-cp` install ordering (2024-02) to ensure it comes
+        after `os8-run`.
+
+*   **Host Integration & Build System**
+
+    -   Adopted [Black](https://black.readthedocs.io/) for Python style
+        consistency. All Python source and examples reformatted.
+    -   Added a Python style guide and a table of contents to
+        `CONTRIBUTING.md`.
+    -   Converted scripts such as
+        `examples/host/class-os8script-demo.py` to `.py.in` form,
+        parameterized with `@PYCMD@`.
+    -   Updated `auto.def` and `Makefile.in` to support the above.
+    -   Improved `systemd` unit files (e.g., `Type=notify` support).
+    -   `bosi prepare` now regenerates shredded SSH host keys on first
+        boot, removing a manual step.
+
+*   **Documentation & Usability**
+
+    -   Updated Pikchr flowcharts.
+    -   Fixed broken Markdown links and rendering problems.
+    -   Various README cleanups and improved error messages for common
+        user mistakes.
+
 <a id="2022xxyy"></a>
-## Version 2022.xx.yy — PENDING
+## Version 2022.xx.yy — Alas, never happened.
 
 *   The BOSI images now regenerate their shredded SSH server keys on
     first boot, so it is no longer necessary to manually do this at a
