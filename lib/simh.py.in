@@ -1325,6 +1325,13 @@ class Simh:
             )
             return
 
+        # If the file already exists, the PTP device will append to it
+        # So we must delete it!
+        
+        if os.path.exists (path):
+            print ("Overwriting existing file: " + path)
+            os.remove(path)
+
         reply = self.simh_cmd("attach ptp " + path, debug=debug)
         self.simh_test_result(reply, "Prompt", "os8_pip_from attachng ptp")
         # Enter OS/8.
