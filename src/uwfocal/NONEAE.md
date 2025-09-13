@@ -101,9 +101,48 @@ Basic tests work, but UWFOCAL doesn't.  More edge cases need to be checked.
 - Rewrite MUY routine to use Booth's algorithm if it can be made to fit.
 
 
-## Testing
+# Testing
 
-chatgpt provided some FOCAL code for testing.
+chatgpt provided corner cases for MUY DVI testing:
+
+## Multiply Corner Cases (12 × 12 → 24-bit product)
+
+- Smallest operands
+  - 0 × 0 = 0
+  - 0 × 7777 = 0
+- Ones
+  - 1 × 1 = 1
+  - 1 × 7777 = 7777
+- Maximal operands
+  - 7777 × 7777 → product ≈ 77_777_001 (24-bit product — check high-end overflow behavior)
+- Powers of two
+  - 2 × 2000 → shift into high word
+  - 2000 × 2000 → result sets a single bit in high half
+
+
+## Divide Corner Cases (24 ÷ 12 → 12-bit quotient + 12-bit remainder)
+(plain PDP-8 octal; expected quotient and remainder shown)
+
+- 777777 ÷ 1 = 777777  remainder 0
+- 5 ÷ 10 = 0  remainder 5
+- 1234 ÷ 1234 = 1  remainder 0
+- 7776 ÷ 7777 = 0  remainder 7776
+- 777777 ÷ 1 = 777777  remainder 0
+- 777777 ÷ 7777 = 100  remainder 77
+- 400000 ÷ 2000 = 200  remainder 0
+- 2000 ÷ 400 = 4  remainder 0
+- 12 ÷ 4 = 2  remainder 2
+- 12 ÷ 5 = 2  remainder 0
+- 1000:0000 ÷ 7777  => (24-bit dividend written as HI:LO — i.e. octal 10000000 ÷ 7777)
+  - expected quotient 1000  remainder 1000
+
+Notes:
+- All values and results are shown in PDP-8 style octal.
+- For the “1000:0000 ÷ 7777” case the dividend is the 24-bit value with HI=1000, LO=0000 (concatenate to octal 10000000).
+- The “Maximal operands” multiply case is shown as an approximate 24-bit octal product; use your host arithmetic to verify exact 24-bit result when testing.
+
+
+chatgpt provided some FOCAL code for testing:
 
 ```
 01.10 SET A=1234

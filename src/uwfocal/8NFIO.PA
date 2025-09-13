@@ -35,9 +35,14 @@
 / 1 FOR ENABLE
 / 0 FOR NORMAL
 
-TESTME=0
+IFNDEF SAVMQ <
+        *10
+SAVMQ,  0
 
-IFNZRO TESTME <
+TESTME=1
+>
+
+IFDEF TESTME <
 /================================================================
 / PAL-8 TEST HARNESS — EAE vs EMULATION (MODE A)
 / 8 TEST CASES, HALT AFTER EACH SUBTEST
@@ -66,188 +71,107 @@ L2000=CLL CLA CML RTR
 
         *0200             / origin for harness (pick a safe page
 
-/-------------------------
-/ CASE 1: MUY  (MQ=3) * 5
-/   EAE: MQL ; MUY 5
-/   EMU: SAVMQ := 3 ; EMMUY 5
-/-------------------------
-CASE1H,
-        L0003
-        MQL              / MQ := 3 (AC cleared)
-        MUY
-        5                / MULTIPLIER literal for MUY
-        HLT
+/ TABLE OF TESTS:
+/ EAE_OP, EMU_OP, OPERAND, MQ, AC
 
-CASE1E,
-        L0003
-        DCA SAVMQ        / SAVMQ := 3
-        EMMUY
-        5                / MULTIPLIER literal for MUYEM
-        HLT
+START, 	CLA CLL
+	TAD TSTART
+	DCA TABLEP
+	DCA TNUM
+REP,	TAD I TABLEP
+	DCA EAEOP
+	ISZ TABLEP
+	TAD I TABLEP
+	DCA EMOP
+	ISZ TABLEP
+	TAD I TABLEP
+	DCA EAEOP+1
+	TAD I TABLEP
+	DCA EMOP+1
+	ISZ TABLEP
+	TAD I TABLEP
+	DCA MYMQ
+	ISZ TABLEP
+	TAD I TABLEP
+	DCA MYAC
+	ISZ TABLEP
+BREAK,	TAD MYMQ
+	MQL
+	TAD MYAC
+EAEOP,	0
+	0
+	DCA EAAC
+	MQA
+	DCA EAMQ
+	RAR
+	DCA EAL
+	TAD MYMQ
+	DCA SAVMQ
+	TAD MYAC
+EMOP,	0
+	0
+	DCA EMAC
+	RAR
+	DCA EML
+TEST,	TAD EAMQ
+	CIA
+	TAD SAVMQ
+	SZA CLA
+	JMP REPORT+1	/ MQ FAIL: 1 IN TOP TRIPLET
+	CLL
+	TAD EAL
+	CIA
+	TAD EML
+	SZA CLA
+	JMP REPORT	/ LINK FAIL: 3 IN TOP TRIPLET
+	TAD EAAC
+	CIA
+	TAD EMAC
+	SZA CLA
+	JMP REPORT+2	/ AC FAIL: 1 IN TOP TRIPLET
+	ISZ TNUM
+	JMP REP
 
+REPORT, IAC
+	IAC
+	IAC
+	RTR
+	RTR
+	TAD TNUM
+	HLT
 
-/-------------------------
-/ CASE 2: MUY where AC non-zero and MQ=0
-/   Want initial AC=3, MQ=0 greater than result MQ := 0*12 + AC = AC
-/   EAE: (clear MQ) MQL ; TAD 3 ; MUY 12
-/   EMU: SAVMQ := 0 ; AC := 3 ; EMMUY 12
-/-------------------------
-CASE2H,
-        CLA CLL
-        MQL              / MQ := 0, AC := 0
-        L0003        / AC := 3
-        MUY
-        12
-        HLT
-
-CASE2E,
-        CLA CLL
-        DCA SAVMQ        / SAVMQ := 0
-        L0003
-        EMMUY
-        12
-        HLT
-
-
-/-------------------------
-/ CASE 3: MUY with large multiplicand (MAX12 * 2)
-/   EAE: set MQ=MAX12 via MQL; MUY 2
-/   EMU: SAVMQ := MAX12 ; EMMUY 2
-/-------------------------
-CASE3H,
-        CLA CLL
-        TAD MAX12
-        MQL              / MQ := MAX12
-        MUY
-        2
-        HLT
-
-CASE3E,
-        CLA CLL
-        TAD MAX12
-        DCA SAVMQ
-        EMMUY
-        2
-        HLT
-
-
-/-------------------------
-/ CASE 4: MQL + MUY combined (AC to MQ then MUY)
-/   EAE: AC=6 ; MQL ; MUY 7
-/   EMU: AC=6 ; MQLMUY 7
-/-------------------------
-CASE4H,
-        L0006
-        MQL
-        MUY
-        7
-        HLT
-
-CASE4E,
-        L0006
-        MQLMUY
-        7
-        HLT
+ALLOK,	CLA CLL
+	TAD TNUM
+	HLT
 
 
-/-------------------------
-/ CASE 5: SWP MUY sequence (SWP then MUY 12)
-/   EAE: prepare MQ=3 ; AC=0 ; SWP ; MUY 12 ; SWP afterwards in separate test
-/   For direct parity with earlier discussion: do SWP then MUY 12
-/   EMU: call MUYSWP 12 (single combined helper)
-/-------------------------
-CASE5H,
-        L0003
-        MQL              / MQ := 3
-        SWP
-        MUY
-        12
-        HLT
+TABLEP,	0
+TNUM,	0
+MYMQ,	0
+MYAC,	0
+EAAC, 	0
+EAMQ,	0
+EAL, 	0
 
-CASE5E,
-        L0003
-        DCA SAVMQ        / SAVMQ := 3
-        SWPMUY
-        12
-        HLT
+EMAC,	0
+EML,	0
 
+TSTART,	TABLE
 
-/-------------------------
-/ CASE 6: DVI normal: dividend AC:SAVMQ = 1 : 2000  divided by 3
-/   EAE: setup MQ with MQL, set AC=1 ; DVI 3
-/   EMU: SAVMQ := 2000 ; AC :=1 ; EMDVI 3
-/-------------------------
-CASE6H,
-        L2000
-        MQL              / MQ := 2000, AC := 0
-        L0001          / AC := 1
-        DVI
-        3
-        HLT
-
-CASE6E,
-        L2000
-        DCA SAVMQ
-        L0001
-        EMDVI
-        3
-        HLT
-
-
-/-------------------------
-/ CASE 7: DVI overflow: AC GREATER THAN OR EQUAL TO DIVISOR
-/   EAE: set MQ=0 ; AC := 0400 ; DVI 0200  (overflow expected)
-/   EMU: SAVMQ := 0 ; AC := 0400 ; EMDVI 0200
-/-------------------------
-CASE7H,
-        CLA CLL
-        MQL              / MQ := 0
-        TAD FOUR00       / AC := 0400
-        DVI
-        2000
-        HLT
-
-CASE7E,
-        CLA CLL
-        DCA SAVMQ
-        TAD FOUR00
-        EMDVI
-        2000
-        HLT
-
-
-/-------------------------
-/ CASE 8: MQL DVI combined (MQL then DVI)
-/   EAE: AC = 12 ; MQL DVI 4
-/   EMU: AC = 12 ; MQLDVI 4
-/-------------------------
-CASE8H,
-        CLA CLL
-        TAD TWELVE
-        MQL
-        DVI
-        4
-        HLT
-
-CASE8E,
-        CLA CLL
-        TAD TWELVE
-        MQLDVI
-        4
-        HLT
-
-
-/-------------------------
-/ CONSTANTS (OCTAL)
-/-------------------------
-FIVE,   5
-SEVEN,  7
-TWELVE, 12
-HUN,    144     / DEC 100 in octal=144
-MAX12,  7777
-FOUR00, 0400
+TABLE,	MUY; EMMUY; 5; 3; 0	/ T0: 3 * 5; AC=0 MQ=17
+	MUY; EMMUY; 12; 0; 3	/ T1: 0 * 12 + 3: AC=0 MQ=3
+	MUY; EMMUY; 2; 7777; 0  / T2: 7777 * 2: AC=1 MQ=7776
+	MUY; EMMUY; 7; 6; 0	/ T3: 6 * 7: AC=0 MQ=52
+	DVI; EMDVI; 3; 2000; 1  / T4: 12000 / 3: AC=2 MQ=3252
+	DVI; EMDVI; 4; 14; 0	/ T5: 14 / 4: AC=2 MQ=3
+	DVI; EMDVI; 400; 0; 2000 /T6: 20000000 / 400:AC=2000;MQ=1;L=1
+	DVI; EMDVI; 4; 12; 0	/ T7: 12 / 4: AC=2 MQ=2
+	DVI; EMDVI; 6; 5; 0	/ T8: 6 /5: AC=5 MQ=0
+	JMP ALLOK; HLT; 0; 0	/ ALL GOOD 0 IN TOP TRIPLET
 
 / END OF HARNESS
+
+>
 
 /FLOATING POINT INPUT/OUTPUT ROUTINES:
 / 8NFIO.PA
@@ -281,21 +205,18 @@ FOUR00, 0400
 / PAGE-ZERO “INSTRUCTION” VECTORS.  APPENDING TO THOSE DEFINED
 / IN 16KCPR.PA IN SPACE LEFT FOR "FOR SOFTWARE MULTIPLY"
 
-        *10
-SAVMQ,  0
-
-        *100
->
-
-IFZERO TESTME <
+IFNDEF TESTME <
 	*PRODUCT-1	/ EAT LAST PATCH LOC
 >
 
+IFDEF TESTME <
+	*100
+>
 
 EMSWP= JMS I .		/ EMULATE EAE SWP
 	SWPEM
 
-IFZERO TESTME <
+IFNDEF TESTME <
 	*GINC+1		/ CONSUME ALL USER CONSTANTS
 >
 
@@ -321,11 +242,11 @@ MQLDVI= JMS I .	/ EMULATE EAE DVI
 / SAVMQ USED AS SOFTWARE MQ
 /==========================================================
 
-IFZERO TESTME <
+IFNDEF TESTME <
 	*13200
 >
 
-IFNZRO TESTME <
+IFDEF TESTME <
 	*1000
 >
 
@@ -404,12 +325,13 @@ MPLOOP, CLL
 	/ ADD IT TO HI BIT OF SAVMQ
 	SZL
 	L4000
-	TAD SAVMQ	/ LINK IS ALWAYS ZERO HERE
+	TAD SAVMQ
 	DCA SAVMQ
 	ISZ MDCNT
 	JMP MPLOOP
 / --- ADD ORIGINAL AC (MD4) INTO PRODUCT LOW, PROPAGATE CARRY ---
-MPEXIT,	TAD MD4		/ GET SAVED AC
+MPEXIT,	CLL		/ LINK MIGHT HAVE BEEN SET ON ENTRY.
+	TAD MD4		/ GET SAVED AC
 	TAD SAVMQ	/ ADD TO PRODUCT
 	DCA SAVMQ	/ AND SAVE IT
 	SZL
@@ -428,7 +350,7 @@ MD4,	0	/ SAVE OF AC AT ENTRY
 THIR,	-14	/ LOOP INIT FOR 12 ITERATIONS
 
 /=============================================================
-/ DVIEM - MODE A DVI UNSIGNED DIVIDE
+/ DVIEM - MODE A DVI NONRESTORING UNSIGNED DIVIDE
 / ENTRY: EMDVI, NEXT WORD = DIVISOR LITERAL
 / INPUT: AC = HIGH 12 BITS OF DIVIDEND
 /	SAVMQ = LOW 12 BITS OF DIVIDEND
@@ -458,7 +380,7 @@ DVIEM,	0
 	/ TEST FOR OVERFLOW: IF AC GREATER OR EQUAL TO MD1
 	TAD MD1
 	CIA
-	TAD MD2	/ AC = MD1 - MD3
+	TAD MD2	/ AC = MD1 - MD2
 	SPA CLA		/ SKIP IF POSITIVE OR ZERO
 	JMP DVNORM
 
@@ -467,7 +389,7 @@ DVIOVF,	TAD SAVMQ	/ MQ = (MQ  LEFT SHIFT  1) + 1
 	CLL RAL
 	IAC
 	DCA SAVMQ
-	TAD MD3	/ RESTORE AC = ORIGINAL HIGH HALF
+	TAD MD2	/ RESTORE AC = ORIGINAL HIGH HALF
 	STL	/ SET LINK
 	JMP I DVIEM
 
@@ -498,11 +420,15 @@ DNOSUB,	CLA
 	JMP DVLOOP
 
 	/ DONE: QUOTIENT to SAVMQ, REMAINDER to AC
+	TAD SAVMQ
+	SPA
+	TAD MD1
+	DCA SAVMQ
 	TAD MD2
 	CLL	/ LINK CLEARED
 	JMP I DVIEM
 
-IFZERO TESTME <
+IFNDEF TESTME <
 / CODE IMPORTED FROM 8XFIO.PA
 
 	*5400		/AFTER THE FUNCTIONS
