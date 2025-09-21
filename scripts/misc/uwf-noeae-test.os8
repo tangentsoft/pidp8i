@@ -7,4 +7,8 @@ cpto $src/src/uwfocal/8NFIO.PA DSK:
 
 pal8 8NFIO.BN,8NFIO.LS<8NFIO.PA
 
+os8 MAP 8NFIO.MP<8NFIO.BN
+
 cpfrom DSK:8NFIO.LS $src/src/uwfocal/8NFIO.LS /A
+
+cpfrom DSK:8NFIO.MP $src/src/uwfocal/8NFIO.MP /A
