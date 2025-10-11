@@ -19,7 +19,7 @@ Someone with deep understanding of PDP-8 floating point implementation
 could probably create work-alikes for 8KFIO and 8KFPP.  Perhaps
 one day that person will come along.
 
-This project takes a path that requires less deep understanding:
+I took a path that requires less deep understanding:
 
 Create a module that substitutes for the EAE instructions used
 by 8XFIO and 8XFPP.
@@ -28,7 +28,8 @@ After analyzing the use of the EAE in those two modules the
 minimum required emulations are:
 
 - A memory location to serve as the MQ register.  We will use
-the existing SAVMQ in location 10.
+the existing SAVMQ in location 10. That was defined as 
+a place to store the MQ across interrupts but was never used.
 - MQL Which is actually just DCA SAVMQ
 - SWP which will swap AC and SAVMQ
 - MUY EAE Multiply the contents of SAVMQ by the number following the MUL call, 
@@ -48,7 +49,7 @@ of memory between 13200 and 14177. It also shows crucial field 1
 page zero availability: 10113-10117 and 10164-1-167.
 Five of those locations are needed to make the JMS I . links.
 
-Two new source files are created:
+Two new source files were created:
 
 - `8NFPP.PA` — Non-EAE Floating-Point Package (arithmetic routines)
 - `8NFIO.PA` — Non-EAE Floating-Point I/O Package (input/output formatting)
@@ -64,6 +65,13 @@ test harness. I put that in 8NFIO.PA so that the basic multiply and divide
 routines could be tested without having to rebuild UWF every time, and
 so that simple single instruction stepping would be easy inside SIMH.
 
+In fact, I implemented two levels of testing:
+
+1. Assemble 8NFIO.PA stand-alone, start at 0200, and run tests out of a table.
+2. Enable run-time testing when assembled as part of U/W FOCAL, where after
+performing emulation, the EAE performs the same calculation. If the two
+differ, halt.
+
 The rest of 8NFIO.PA and 8NFPP.PA are imports of their 8X counterparts
 with the EAE instructions changed to the calls to the emulations:
 
@@ -73,33 +81,27 @@ SWP MUY -> MQLMUY
 DVI -> EMDVI
 MQL DVI -> MQLDVI
 
-Care must be taken to emulate correct edge-case behavior (divide by zero, overflow/underflow)
+Care has been taken to emulate correct edge-case behavior (divide by zero, overflow/underflow)
 
-## Current status 2025-09-11
+This was an exploration of using chatgpt and Claude as programmer's assistant.
+I would summarize the results of that exploration as:
 
-Basic tests work, but UWFOCAL doesn't.  More edge cases need to be checked.
+- Chatgpt is very good for doing literature searches to find the meaning of error messsages.
+So I had a productivity enhancement when I needed to identify why certain errors occurred.
+-  Claude is a better programmer than chatgpt. It will consistently remember style instructions like, 
+"Put everything, including comments in capital letters to stick with legacy style."
+Chatpgt simply forgets those instructions.
+- Neither really understands the code, although Claude is better at it than chatgpt.
+- Whenever I strayed from the mode, "Help me understand the algorithm," into "Write this code
+for me," I would end up spending a lot of time making no or negative progress.
+- If monitored for mistakes, Claude was able to "Produce a table for me of the values of
+these variables stepping through iterations of the given block of program text."
 
-## Phase 5 — Testing
-- **Unit tests**:
-  - PAL8 harness for each `EAE_*` stub
-  - Verify software vs. hardware results match (AC/MQ/Link state)
-- **Cross-build tests**:
-  - Run identical FOCAL programs in EAE and non-EAE builds under SIMH
-  - Compare results bit-for-bit
-- **Edge cases**:
-  - Division by zero
-  - Normalization of zero
-  - Negative operands
-  - Overflow/underflow conditions
-- **I/O-specific tests**:
-  - Floating-point input parsing
-  - Output formatting (field widths, exponent notation, rounding)
+Debugging was extremely tedious, involving a lot of single stepping in SIMH.
 
----
-
-## Phase 6 — Optimization
-- Rewrite MUY routine to use Booth's algorithm if it can be made to fit.
-
+A big breakthrough came when I learned of DECUS 8-436, which was described as an EAE emulator.
+Although the code had no comments, and was not a complete emulation, its implementation of
+the DVI algorithm was half the size of mine. (After I made one more optimization that code missed.)
 
 # Testing
 
@@ -228,7 +230,7 @@ More ambitious test:
 05.10 T "1E-10 * 1E+10=",1E-10*1E+10 !
 05.20 T "1E-10 / 1E-5=",1E-10/1E-5 !
 
-99.99 T "=== END OF TEST ===" !
+29.99 T "=== END OF TEST ===" !
 
 ```
 
@@ -282,3 +284,28 @@ SQRT(2)= 1.414213562E+00
 === END OF TEST ===
 
 ```
+
+I ran the tests and discovered:
+
+- The transcendentals are not currently enabled.  TODO: Find out why and turn them back on.
+- The constructs in the original powers of two composing an up arrow and a minus sign
+to raise to a negative power isn't parsed by FOCAL. Instead we get error
+"?07.76 	Double operators or an unknown function".  One has to perform two
+assignments present the negative number to the power raising function.
+- The original line number 99.99 is higher than the higest line number allowed.
+We get "?01.50 	Group number greater than 31"
+
+I made the following changes:
+
+```
+03.81 S A=-1
+03.90 T "2^-1=",2^A !
+03.91 S A=-10
+04.00 T "2^-10=",2^A !
+29.99 T "=== END OF TEST ===" !
+```
+with the last line simply changing the line number from 99.99 to 29.99.
+
+The results were as expected, except that all the transcendental results were 
+0.000000000E+00 for both EAE and non-EAE U/W FOCAL.
+
