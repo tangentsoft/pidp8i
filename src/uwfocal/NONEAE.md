@@ -287,7 +287,7 @@ SQRT(2)= 1.414213562E+00
 
 I ran the tests and discovered:
 
-- The transcendentals are not currently enabled.  TODO: Find out why and turn them back on.
+- The transcendentals were not currently called.
 - The constructs in the original powers of two composing an up arrow and a minus sign
 to raise to a negative power isn't parsed by FOCAL. Instead we get error
 "?07.76 	Double operators or an unknown function".  One has to perform two
@@ -302,6 +302,12 @@ I made the following changes:
 03.90 T "2^-1=",2^A !
 03.91 S A=-10
 04.00 T "2^-10=",2^A !
+04.20 T "SIN(0)=",FSIN(0) !
+04.30 T "COS(0)=",FCOS(0) !
+04.40 T "LOG(1)=",FLOG(1) !
+04.50 T "EXP(1)=",FEXP(1) !
+04.60 T "ATN(1)=",FATN(1) !
+04.70 T "SQRT(2)=",FSQT(2) !
 29.99 T "=== END OF TEST ===" !
 ```
 with the last line simply changing the line number from 99.99 to 29.99.
