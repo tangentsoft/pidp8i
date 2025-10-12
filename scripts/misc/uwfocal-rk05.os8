@@ -35,6 +35,8 @@ cpto $src/src/uwfocal/ERRORS.FD RKA1:
 cpto $src/src/uwfocal/NOTE1.TX RKA1:
 cpto $src/src/uwfocal/NOTE2.TX RKA1:
 cpto $src/src/uwfocal/HEADER.HL RKA1:
+    # Text file containing FOCAL Floating Point tests
+cpto $src/src/uwfocal/FPTEST.TX RKA1:
     # Focal Compiled binary blobs.
 cpto $src/src/uwfocal/12DEMO.FC RKA1: /I
 cpto $src/src/uwfocal/2NDEMO.FC RKA1: /I
