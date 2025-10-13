@@ -736,7 +736,10 @@ command/feature doesn't exist at all in the version of U/W FOCAL we
 distribute or it doesn't do anything useful, lacking support within the
 version of SIMH we distribute.
 
-Broadly, these features are for the PDP-12, the LAB-8/e, Tektronix
+The `FPAL` function, extensively described in the [U/W FOCAL Manual][uwfm]
+is completely missing.
+
+Broadly, the hardware features are for the PDP-12, the LAB-8/e, Tektronix
 terminals, and pen plotters. Should anyone extend SIMH with a way to
 control such hardware (or emulations of it) we may consider putting
 these features back into our distribution of U/W FOCAL.
@@ -744,6 +747,8 @@ these features back into our distribution of U/W FOCAL.
 In the meantime, the following facilities do not work:
 
 *   The `FADC`, `FJOY`, `FLS`, `FRS`, and `FXL` functions don't exist
+
+*   There is no interval timer, so `FTIM` is unimplemented.
 
 *   There is no plotter support in SIMH, so the `PLOT` command doesn't
     exist
@@ -857,6 +862,26 @@ This document is our attempt to fill these gaps and to supplement those
 other documents.  [Extensions and corrections][hack] are welcome.
 
 
+## <a id="development"></a>Further Development
+
+In this repository, we are building U/W FOCAL from source and
+we are curating some further development.
+
+Our source tree for U/W FOCAL can be found [here][uwf-src].
+
+The build system creates an rk05 image containing these sources
+and the assembled binaries, lists, map files and executables,
+`.../bin/uwfocal.rk05`. There are sources we've not attempted
+to assemble, but we've recently created UWFNOE.SV suitable
+for running on hardware that lacks an EAE (extended arithmetic
+element) board.
+
+The `os8-run` script to create the `uwfocal.rk05` image can be 
+found [here][uwf-script].
+
+Further [contributions][hack] are encouraged!
+
+
 ## <a id="references"></a>References
 
 The primary sources for this supplement are:
@@ -887,6 +912,8 @@ The primary sources for this supplement are:
 [uwfd]: http://www.pdp8.net/pdp8cgi/query_docs/view.pl?id=191
 [uwfm]: https://tangentsoft.com/pidp8i/doc/trunk/doc/uwfocal-manual.md
 [uwfr]: https://tangentsoft.com/pidp8i/doc/trunk/doc/uwfocal-refcards.md
+[uwf-src]: https://tangentsoft.com/pidp8i/dir?ci=tip&name=src/uwfocal
+[uwf-script]: https://tangentsoft.com/pidp8i/file?name=scripts/misc/uwfocal-rk05.os8&ci=tip
 
 
 ### <a id="license"></a>License
