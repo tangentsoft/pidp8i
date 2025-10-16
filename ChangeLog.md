@@ -27,13 +27,7 @@ already completed in trunk.
     -   Confirm and fix Upcase bug in `ock` environment.
 
 *   **Documentation**
-    -   Update UW FOCAL documentation: `FTIM`, `FPAL`.
 
-*   **Developer Tooling**
-    -   Python code updated to enforce strict type checking.
-        (continuing from `pyclean`).  
-    -   Continue refinement of Black + `blacken-docs` usage.
-        (from `pyclean` branch, merged 2025-08).
 
 *   **Pie in the Sky**
     -   SIMH PDP-8 Family setups.
@@ -84,12 +78,17 @@ van der Mark simulator work and later OS/8 updates with Vince Slyngstad.
     -   `bosi prepare` now regenerates shredded SSH host keys on first
         boot, removing a manual step.
 
+*   **Developer Tooling**
+    -   Python code updated to enforce strict type checking.
+        (from `pyclean` branch, merged 2025-08).
+
 *   **Documentation & Usability**
 
     -   Updated Pikchr flowcharts.
     -   Fixed broken Markdown links and rendering problems.
     -   Various README cleanups and improved error messages for common
         user mistakes.
+    -   Update UW FOCAL documentation: `FTIM` and `FPAL`
 
 <a id="2022xxyy"></a>
 ## Version 2022.xx.yy — Alas, never happened.

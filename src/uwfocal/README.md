@@ -23,6 +23,8 @@ The assembly, load, and save lines used are:
     LOAD RKA1:UWF16K.BN
     SAVE RKA1:UWF16K.SV;100
 
+A plan to re-implement non-EAE support is in NONEAE.md
+
 ## Documentation
 
 `CARD1.DA`, `CARD2.DA`, `CARD3.DA`, and `CARD4.DA` are reference card text files
