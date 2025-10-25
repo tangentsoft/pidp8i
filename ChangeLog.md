@@ -12,10 +12,8 @@ found in `ock`.)
 * Software support for inverted Deposit front panel switch.
 
 ### Bug Fixes
-* Fix `basic_games` package: README.md HTML corrections; update
-`BASGAM.TX`.
-* Confirm and fix Upcase bug in `ock` environment.
 
+* Confirm and fix Upcase bug in `ock` environment.
 
 ### Pie in the Sky
 * SIMH PDP-8 Family setups.
