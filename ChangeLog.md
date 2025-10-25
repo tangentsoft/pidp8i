@@ -9,7 +9,7 @@
 * Switch from `v3d` to `ock` as the default run-time OS/8
 environment. (Prerequisite: fix the Upcase/`SET TTY NO SCOPE` bug
 found in `ock`.)
-* Software support for inverted Deposit front panel switch.
+
 
 ### Bug Fixes
 
@@ -29,6 +29,11 @@ found in `ock`.)
 This release rolls up over four years of development since 2021-02-14.  
 It lists both **planned work** (not yet merged) and **highlights**
 already completed in trunk.
+
+### Major Features
+
+* Software support for inverted Deposit front panel switch.
+
 
 ### Simulator Core
 

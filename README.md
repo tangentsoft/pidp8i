@@ -352,6 +352,23 @@ run a lot of background tasks on your Pi 2 or Pi 3, it can also be
 helpful when the CPU is [heavily throttled][thro].
 
 
+### --invert-dep <a id="invert-dep"></a>
+
+In an attempt to make assembly simpler, Oscar designed the PiDP-8
+front panel to have all the control switches in the same orientation.
+However this differs from the actual PDP-8/i front panel.  There,
+the deposit switch is inverted, and sticks out.  DEC did it this way
+to make it very clear when memory was being changed.
+
+Die hard PDP-8 fanatics would cut a trace, bodge a wire, and solder
+the deposit switch upside down, and thereby have a front panel that
+matched the actual PDP-8/i.
+
+This option now changes the sense of the Deposit switch to be
+"active up". So you just solder the switch the other way round,
+and specify --invert-dep on the `./configure` command line.
+
+
 ### --serial-mod <a id="serial-mod"></a>
 
 If you have done [Oscar's serial mod][sm1] to your PiDP-8/I PCB and the
