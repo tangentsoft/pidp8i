@@ -94,6 +94,7 @@ append alloptions {
     e8-screen-width:=80  => "set E8 terminal width"
     e8-screen-height:=24 => "set E8 terminal height"
     force-pidp8i         => "Force building the pidp8i stuff even if we're not building on a pi"
+    invert-dep           => "invert DEP switch state (mounted active-up)"
     lowercase:           => "select how lowercase input is to be handled"
     no-lamp-simulator    => "use simple LED driver instead of incandescent lamp simulator"
     os8-focal=1          => "leave FOCAL,1969 and U/W FOCAL off the built OS/8 RK05 image"
@@ -275,6 +276,11 @@ if {[opt-bool debug-mode]} {
 } else {
     msg-result "Creating a release build."
     define BUILDMODE {-O2}
+}
+
+if {[opt-bool invert-dep]} {
+    msg-result "Internally inverting DEP switch state."
+    define INVERT_DEP
 }
 
 if {[opt-bool savestate]} {
@@ -628,7 +634,7 @@ mklink "$base/os8"      "init.h"
 # @include the output version.
 make-config-header src/config.h \
     -auto {ENABLE_* HAVE_* PACKAGE_* SIZEOF_*} \
-    -bare {ILS_MODE PCB_*}
+    -bare {ILS_MODE INVERT_DEP PCB_*}
 make-template bin/pidp8i.in
 make-template bin/os8-cp.in
 make-template tools/os8-cmp.in
