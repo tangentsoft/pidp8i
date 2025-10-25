@@ -16,6 +16,7 @@ found in `ock`.)
 * Confirm and fix Upcase bug in `ock` environment.
 
 ### Pie in the Sky
+
 * SIMH PDP-8 Family setups.
 * Play music. See Bernhard's simulator work in  [PDP8-Lovers] PDP-8/E Simulator 2.4 plays music 2/22/22
 * van der Mark simulator work and later OS/8 updates with Vince Slyngstad.
@@ -32,12 +33,12 @@ already completed in trunk.
 ### Simulator Core
 
 * Updated SIMH to the Open SIMH epoch (post-2022) with numerous
-        bug fixes and device improvements.
+bug fixes and device improvements.
 * Added cycle-accurate timing support.
 * CPU cleanup branch merged (2023-07), simplifying core instruction
-        emulation and removing legacy cruft.
+emulation and removing legacy cruft.
 * Fixed a crash in the emulated FPP when using double-precision
-        math from FORTRAN IV (contributed by Rick Murphy).
+math from FORTRAN IV (contributed by Rick Murphy).
 
 ### Platform & Hardware Support
 
