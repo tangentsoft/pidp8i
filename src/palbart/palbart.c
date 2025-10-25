@@ -49,6 +49,7 @@
 /*    -tN  Set tab stops to N spaces (default is 8)                           */
 /*    -v   Display program version.                                           */
 /*    -x   Generate a cross-reference (concordance) of user symbols.          */
+/*    -b   Allow bad practice code that PAL8 doesn't generate errors for      */
 /*                                                                            */
 /* DIAGNOSTICS                                                                */
 /*    Assembler error diagnostics are output to an error file and inserted    */
@@ -238,6 +239,11 @@
 /*                        line.  Changed -s to -$ in -h display.  Corrected   */
 /*                        version comment.                                    */
 /*    v2.13 03May15  DJG  Moved TITLE, BANK to new additional option.         */
+/*    v2.14 07Mar23  DJG  Fixed compile warning about possible buffer overrun.*/
+/*    v2.15 31Oct23  FPW  Fixed FLTG, patch from Folke Will.                  */
+/*                        FLTG is palbart extension from MACRO-8              */
+/*          02Jan24  DJG  Added -b to allow code PAL8 accepts but bad practice*/
+/*    v2.15 28May24  DBA  Added RK8E instructions                             */
 /* Change release variable below when you update. Send changes back to        */
 /*   David Gesswein, djg@pdp8online.com.                                      */
 /******************************************************************************/
@@ -248,7 +254,7 @@
 #include <string.h>
 #include <errno.h>
 
-char *release = "pal-2.13, 03 May 2015";
+char *release = "pal-2.16, 28 May 2024";
 
 /* Set to 1 and use -e flag to make ( and [ literals errors */
 #define LITERAL_ERROR        0
@@ -662,6 +668,13 @@ SYM_T permanent_symbols[] =
   { FIXED,  "DXAL",   06643   },
   { FIXED,  "DXAC",   06645   },
   { FIXED,  "DMMT",   06646   },
+  /* Disk Type RK8E */
+  { FIXED,  "DSKP",   06741   },
+  { FIXED,  "DCLC",   06742   },
+  { FIXED,  "DLAG",   06743   },
+  { FIXED,  "DCLA",   06744   },
+  { FIXED,  "DRST",   06745   },
+  { FIXED,  "DLDC",   06746   },
   /* Memory Extension Control, Type 183                                       */
   { FIXED,  "CDF",    06201   },    /* CHANGE DATA FIELD                      */
   { FIXED,  "CIF",    06202   },    /* CHANGE INSTRUCTION FIELD               */
@@ -864,6 +877,8 @@ BOOL    additional_enabled;     /* True if extended functions over PAL8       */
                                 /* enabled                                    */
 BOOL    symtab_print;           /* Print symbol table flag                    */
 BOOL    xref;
+BOOL    allowBad;		/* Allow syntax that PAL8 is ok with but is   */
+                                /* bad practice and rarely used               */
 
 FLTG_T  fltg_ac;                /* Value holder for evalFltg()                */
 SYM_T   sym_eval = { DEFINED, "", 0 };       /* Value holder for eval()       */
@@ -894,6 +909,7 @@ int main( int argc, char *argv[] )
   additional_enabled = FALSE;
   symtab_print = FALSE;
   xref = FALSE;
+  allowBad = FALSE;
   pathname = NULL;
 
   /* Get the options and pathnames                                            */
@@ -1169,6 +1185,10 @@ void getArgs( int argc, char *argv[] )
           fprintf( stderr, "%s\n", release );
           fflush( stderr );
           exit( -1 );
+          break;
+
+        case 'b':
+          allowBad = TRUE;
           break;
 
         default:
@@ -1863,7 +1883,15 @@ SYM_T *eval()
         errorMessage( &literal_gen_off, lexstart );
       }
 
-      nextLexBlank();           /* Skip paren                                 */
+      /* PAL8 allows blanks after (  DJG 20240102 */
+      if( allowBad )
+      {
+        nextLexeme() ;          /* Skip paren                                 */
+      }
+      else
+      {
+        nextLexBlank();         /* Skip paren                                 */
+      }
       val = getExprs() & 07777;
 
       if( line[lexstart] == ')' )
@@ -2169,6 +2197,10 @@ void inputFltg()
           if( isdigit( line[lexstart] ) || line[lexstart] == '-' )
           {
             fltg = getFltgExprs();
+            if (!fltg)
+            {
+              return;             /* Erroneous input                          */
+            }
             punchOutObject( clc, ( fltg->exponent & 07777 ));
             incrementClc();
             punchOutObject( clc, (WORD16)(( fltg->mantissa >> 12 ) & 07777 ));
@@ -2420,7 +2452,8 @@ FLTG_T *evalFltg()
       break;
 
     case 6:                             /* E  (+-ddd.dddE)                    */
-      delimiter = line[lexterm];        /* Move past the E.                   */
+      delimiter = line[lexstart];       /* Move past the E.                   */
+      cc = lexstart + 1;                /* fix cc in case there was no sign   */
       nextLexBlank();
       break;
 
@@ -2439,6 +2472,13 @@ FLTG_T *evalFltg()
 
     case 10:                            /* Floating number parsed, convert    */
                                         /* the number.                        */
+      if (input_value == 0)
+      {
+        fltg->mantissa = 0;
+        fltg->exponent = 0;
+        return fltg;
+      }
+
       /* Get the exponent for the number as input.                            */
       exponent -= right_digits;
 
@@ -2612,9 +2652,12 @@ void readLine()
   listed = FALSE;               /* Mark as not listed.                        */
   cc = 0;                       /* Initialize column counter.                 */
   lexstartprev = 0;
+  int n;                        /* Number of characters read */
+  size_t inplineLen = sizeof(inpline) - 1;
+  char *inplinePtr = inpline;
 
   error_in_line = FALSE;
-  if(( fgets( inpline, LINELEN - 1, infile )) == NULL )
+  if((n = getline( &inplinePtr, &inplineLen, infile )) <= 0 )
   {
     inpline[0] = '$';
     inpline[1] = '\n';
@@ -2622,13 +2665,15 @@ void readLine()
     if (!dollar_not_required) {
        error_in_line = TRUE;
     }
+    n = 2;
   }
 
   /* Remove any tabs from the input line by inserting the required number     */
   /* of spaces to simulate N character tab stops, where N defaults to 8 and   */
   /* is set by the command line option -t. (RK 20071029)                      */
   /* Ignore \r if there is one.  (DPI 20150501)                               */
-  for( ix = 0, iy = 0; inpline[ix] != '\0' && iy < (LINELEN - 2); ix++ )
+  /* Ignore nulls if there is one (DJG 20240102                               */
+  for( ix = 0, iy = 0; ix < n && iy < (LINELEN - 2); ix++ )
   {
     switch( inpline[ix] )
     {
@@ -2641,7 +2686,10 @@ void readLine()
       while(( iy % tabstops ) != 0 && iy < (LINELEN - 2));
       break;
 
-    case '\r':        /* don't copy the carriage return */
+    case '\r':        /* dont copy the carriage return */
+       break;
+
+    case 0:           /* dont copy null */
        break;
 
     default:
@@ -3257,7 +3305,7 @@ void printCrossReference()
 /******************************************************************************/
 void topOfForm( char *title, char *sub_title )
 {
-  char temp[10];
+  char temp[17];
 
   list_pageno++;
   strcpy( temp, s_page );
@@ -3571,7 +3619,12 @@ void nextLexeme()
   while( is_blank( line[cc] )) { cc++; }
   lexstart = cc;
 
-  if( isalnum( line[cc] ))
+  if( isdigit( line[cc] ))
+  {
+    /* Lexeme started by digit -> only read digits, important for floats      */
+    while( isdigit( line[cc] )) { cc++; }
+  }
+  else if( isalnum( line[cc] ))
   {
     while( isalnum( line[cc] )) { cc++; }
   }
@@ -3668,7 +3721,11 @@ BOOL pseudoOperators( PSEUDO_T val )
     {
       cc = index;
       lexterm = cc;
-      errorMessage( &text_string, cc );
+      /* PAL8 doesn't complain but seldom not terminated */
+      if (!allowBad)
+      {
+        errorMessage( &text_string, cc );
+      }
     }
     else
     {
@@ -4005,7 +4062,11 @@ BOOL pseudoOperators( PSEUDO_T val )
     {
       cc = index;
       lexterm = cc;
-      errorMessage( &text_string, cc );
+      /* PAL8 doesn't complain but seldom not terminated */
+      if (!allowBad)
+      {
+        errorMessage( &text_string, cc );
+      }
     }
     else
     {
@@ -4288,7 +4349,7 @@ void errorLexeme( EMSG_T *mesg, int col )
 /******************************************************************************/
 void errorSymbol( EMSG_T *mesg, char *name, int col )
 {
-  char   linecol[12];
+  char   linecol[17];
   char  *s;
 
   if( pass == 2 )
@@ -4313,7 +4374,7 @@ void errorSymbol( EMSG_T *mesg, char *name, int col )
 /******************************************************************************/
 void errorMessage( EMSG_T *mesg, int col )
 {
-  char   linecol[12];
+  char   linecol[17];
 
   if( pass == 2 )
   {
@@ -4350,3 +4411,4 @@ void saveError( char *mesg, int col )
   }
 } /* saveError()                                                              */
 /* End-of-File                                                                */
+

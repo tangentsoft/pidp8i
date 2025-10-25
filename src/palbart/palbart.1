@@ -2,7 +2,7 @@
 .\" First parameter, NAME, should be all caps
 .\" Second parameter, SECTION, should be 1-8, maybe w/ subsection
 .\" other parameters are allowed: see man(7), man(1)
-.TH PALBART 1 "January 16, 2000"
+.TH PALBART 1 "June 23, 2013"
 .\" Please adjust this date whenever revising the manpage.
 .\"
 .\" Some roff macros, for reference:
@@ -54,15 +54,26 @@ The following file name extensions are used:
 .SH OPTIONS
 A summary of options is included below.
 .TP
+.B \-$
+Don't require a $ at end of file
+.TP
+.B \-a
+Enable additional features not compatible with PAL8.
+.TP
 .B \-d
 Show symbol table at end of assembly
 .TP
+.B \-e
+Generate error if link generated
+.TP
 .B \-h
-Display help.
+Display help
 .TP
 .B \-l
-Allow generation of literals (default is no literal generation)
-Show version of program.
+Allow generation of links and literals (default)
+.TP
+.B \-n
+Don't allow redefinition of permanent symbols
 .TP
 .B \-p
 Generate a file with the permanent symbols in it.
@@ -72,12 +83,20 @@ a $ in it.)
 .B \-r
 Produce output in rim format (default is bin format)
 .TP
+.B \-t N
+Set tab stops to N
+.TP
 .B \-v
-Display version information.
+Display version information
 .TP
 .B \-x
-Generate a cross-reference (concordance) of user symbols.
+Generate a cross-reference (concordance) of user symbols
 
+.SH  ADDITIONAL FEATURES
+The additional features flag enables functions that are not compatible
+with the PAL8 assemble. Currently only the TITLE and BANK pseudo operations
+are enabled with this function. There are likely other incompatabilities
+that are not under this flag.
 .SH  DIAGNOSTICS
 Assembler error diagnostics are output to an error file and inserted
 in the listing file.  Each line in the error file has the form
@@ -119,15 +138,12 @@ Refer to the code for the diagnostic messages generated.
 .SH BUGS
 Only a minimal effort has been made to keep the listing format
 anything like the PAL-8 listing format.
-The operation of the conditional assembly pseudo-ops may not function
-exactly as the DEC versions.  I did not have any examples of these so
-the implementation is my interpretation of how they should work.
 .PP
 The RIMPUNch and BINPUNch pseudo-ops do not change the binary output
 file type that was specified on startup.  This was intentional and
 and allows rim formatted data to be output prior to the actual binary
 formatted data.  On UN*X style systems, the same effect can be achieved
-ing the "cat" command, but on DOS/Windows systems, doing this was
+using the "cat" command, but on DOS/Windows systems, doing this was
 a major chore.
 .PP
 The floating point input does not generate values exactly as the DEC
@@ -143,7 +159,7 @@ this includes about 40 PDP-8/E systems driving the train destination
 signs in passenger stations.
 
 .SH REFERENCES
-This assembler is based on the pal assember by:
+This assembler is based on the pal assembler by:
 .br
 Douglas Jones <jones@cs.uiowa.edu> and
 .br
@@ -194,7 +210,11 @@ Gary Messenbrink <gam@rahul.net>
    v2.3   2Feb97  GAM  Fixed paging problem in cross reference output.
 .br
    v2.4  11Apr97  GAM  Fixed problem with some labels being put in cross reference multiple times.
-
+.br
+   v2.9  23Jun13  DJG  David Gesswein djg@pdp8online.com
+                       Combined versions found online and fixed many bugs.
+                       Used source from v2.5  03Nov07  RK and 
+                       v2.6  14Jul03  PNT. 
 .SH AUTHOR
 This manual page was written by Vince Mulhollon <vlm@execpc.com>,
 for the Debian GNU/Linux system (but may be used by others).
