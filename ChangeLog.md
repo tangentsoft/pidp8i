@@ -1,5 +1,30 @@
 # PiDP-8/I Changes
 
+<a id="planned"></a>
+
+## Under consideration for incorporation into subsequent releases
+
+### Major Features
+
+* Switch from `v3d` to `ock` as the default run-time OS/8
+environment. (Prerequisite: fix the Upcase/`SET TTY NO SCOPE` bug
+found in `ock`.)
+* Software support for inverted Deposit front panel switch.
+
+### Bug Fixes
+* Fix `basic_games` package: README.md HTML corrections; update
+`BASGAM.TX`.
+* Confirm and fix Upcase bug in `ock` environment.
+
+
+### Pie in the Sky
+* SIMH PDP-8 Family setups.
+* Find non-EAE UW/Focal FPP code.
+* Play music. See Bernhard's simulator work in  [PDP8-Lovers] PDP-8/E Simulator 2.4 plays music 2/22/22
+* van der Mark simulator work and later OS/8 updates with Vince Slyngstad.
+
+----
+
 <a id="2025xxxx"></a>
 ## Version 2025.xx.yy — Not yet released
 
@@ -7,88 +32,71 @@ This release rolls up over four years of development since 2021-02-14.
 It lists both **planned work** (not yet merged) and **highlights**
 already completed in trunk.
 
-### Planned for inclusion
+### Simulator Core
 
-*   **Major Features**
-    -   Switch from `v3d` to `ock` as the default run-time OS/8
-        environment. (Prerequisite: fix the Upcase/`SET TTY NO SCOPE` bug
-        found in `ock`.)
-    -   Software support for inverted Deposit front panel switch.
-
-*   **Subsystem Updates**
-    -   Switch to Open SIMH, and update to latest version.
-        (continuing from trunk update post-2022, see `simh-open` merge).  
-        *(started 2022-08, ongoing)*
-    -   Update PalBART assembler. [branch: `palbart-update`]
-
-*   **Bug Fixes**
-    -   Fix `basic_games` package: README.md HTML corrections; update
-        `BASGAM.TX`.
-    -   Confirm and fix Upcase bug in `ock` environment.
-
-*   **Documentation**
-
-
-*   **Pie in the Sky**
-    -   SIMH PDP-8 Family setups.
-    -   Find non-EAE UW/Focal FPP code.
-    -   Play music. See Bernhard's simulator work in  [PDP8-Lovers] PDP-8/E Simulator 2.4 plays music 2/22/22
-van der Mark simulator work and later OS/8 updates with Vince Slyngstad.
-
-
----
-
-### Highlights (already merged into trunk)
-
-*   **Simulator Core**
-
-    -   Updated SIMH to the Open SIMH epoch (post-2022) with numerous
+* Updated SIMH to the Open SIMH epoch (post-2022) with numerous
         bug fixes and device improvements.
-    -   Added cycle-accurate timing support.
-    -   CPU cleanup branch merged (2023-07), simplifying core instruction
+* Added cycle-accurate timing support.
+* CPU cleanup branch merged (2023-07), simplifying core instruction
         emulation and removing legacy cruft.
-    -   Fixed a crash in the emulated FPP when using double-precision
+* Fixed a crash in the emulated FPP when using double-precision
         math from FORTRAN IV (contributed by Rick Murphy).
 
-*   **Platform & Hardware Support**
+### Platform & Hardware Support
 
-    -   Raspberry Pi 5 is now supported (2024-11).
-    -   ILS2 interface support added (2022-09).
+* Raspberry Pi 5 is now supported (2024-11).
+* ILS2 interface support added (2022-09).
 
-*   **OS/8 Environment & Tools**
+### OS/8 Environment & Tools
 
-    -   Merged `clean-os8-packs` branch (2023-03) to improve OS/8 disk
-        packaging.
-    -   Merged `cc8-merge` branch (2022-06) with alternate OS/8
-        bootscript and compiler improvements.
-    -   Fixed `os8-cp` install ordering (2024-02) to ensure it comes
-        after `os8-run`.
+* Merged `clean-os8-packs` branch (2023-03) to improve OS/8 disk
+packaging.
+* Merged `cc8-merge` branch (2022-06) with alternate OS/8
+bootscript and compiler improvements.
+* Fixed `os8-cp` install ordering (2024-02) to ensure it comes
+after `os8-run`.
 
-*   **Host Integration & Build System**
+### Host Integration & Build System
 
-    -   Adopted [Black](https://black.readthedocs.io/) for Python style
-        consistency. All Python source and examples reformatted.
-    -   Added a Python style guide and a table of contents to
-        `CONTRIBUTING.md`.
-    -   Converted scripts such as
-        `examples/host/class-os8script-demo.py` to `.py.in` form,
-        parameterized with `@PYCMD@`.
-    -   Updated `auto.def` and `Makefile.in` to support the above.
-    -   Improved `systemd` unit files (e.g., `Type=notify` support).
-    -   `bosi prepare` now regenerates shredded SSH host keys on first
-        boot, removing a manual step.
+* Adopted [Black](https://black.readthedocs.io/) for Python style
+consistency. All Python source and examples reformatted.
+* Added a Python style guide and a table of contents to
+`CONTRIBUTING.md`.
+* Converted scripts such as
+`examples/host/class-os8script-demo.py` to `.py.in` form,
+parameterized with `@PYCMD@`.
+* Updated `auto.def` and `Makefile.in` to support the above.
+* Improved `systemd` unit files (e.g., `Type=notify` support).
+* `bosi prepare` now regenerates shredded SSH host keys on first
+boot, removing a manual step.
 
-*   **Developer Tooling**
-    -   Python code updated to enforce strict type checking.
-        (from `pyclean` branch, merged 2025-08).
+### Developer Tooling
+* Python code updated to enforce strict type checking.
+(from `pyclean` branch, merged 2025-08).
 
-*   **Documentation & Usability**
+### Subsystem Updates
 
-    -   Updated Pikchr flowcharts.
-    -   Fixed broken Markdown links and rendering problems.
-    -   Various README cleanups and improved error messages for common
-        user mistakes.
-    -   Update UW FOCAL documentation: `FTIM` and `FPAL`
+* U/W FOCAL:
+    -   Documentation: We now clarify that `FTIM` and `FPAL` arent supported.
+    -   A work-alike for the lost modules enabling U/W FOCAL to run without
+    EAE hardware has been written, integrated and tested as alternate
+    versions: UWFNOE and UWFTST, the latter allowing run-time comparison
+    of the emulation with the EAE actions.
+
+* palbart update to 2.16 from Dave Gesswein. Changes since previously deployed version:
+    -   v2.14 07Mar23  DJG  Fixed compile warning about possible buffer overrun.
+    -   v2.15 31Oct23  FPW  Fixed FLTG, patch from Folke Will. FLTG is palbart extension
+        from MACRO-8
+    -   02Jan24  DJG  Added -b to allow code PAL8 accepts but bad practice
+    -   v2.16 28May24  DBA  Added RK8E instructions
+
+### Documentation & Usability
+
+* Updated Pikchr flowcharts.
+* Fixed broken Markdown links and rendering problems.
+* Various README cleanups and improved error messages for common
+user mistakes.
+* Update UW FOCAL documentation: `FTIM` and `FPAL`
 
 <a id="2022xxyy"></a>
 ## Version 2022.xx.yy — Alas, never happened.
@@ -101,24 +109,18 @@ van der Mark simulator work and later OS/8 updates with Vince Slyngstad.
     Notable changes since the prior update are:
 
     -   Improved device conflict warnings.
-
     -   Added a diagnostic mode to the real-time clock used by TSS/8.
-
     -   The FPP can display its own device number in SIMH command
         console output.
-
     -   Fixed a crash in the emulated FPP when using double-precision
         math from FORTRAN IV.  Fix by Rick Murphy.
-
     -   Fixed a WC memory overwrite bug in the DECtape, DF32 fixed-head
         disk, and RF08 fixed-head disk simulators.
-
     -   Fixed RF/DF and LP decoding
 
 *   The U/W FOCAL package was silently depending on the prior state of
-    EAE mode B, making its build order-dependent relative to other
-    packages such as Adventure.
-
+        EAE mode B, making its build order-dependent relative to other
+        packages such as Adventure.
 
 <a id="20210214"></a>
 ## Version 2021.02.14 — The Quarantine Release
