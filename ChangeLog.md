@@ -19,7 +19,6 @@ found in `ock`.)
 
 ### Pie in the Sky
 * SIMH PDP-8 Family setups.
-* Find non-EAE UW/Focal FPP code.
 * Play music. See Bernhard's simulator work in  [PDP8-Lovers] PDP-8/E Simulator 2.4 plays music 2/22/22
 * van der Mark simulator work and later OS/8 updates with Vince Slyngstad.
 
