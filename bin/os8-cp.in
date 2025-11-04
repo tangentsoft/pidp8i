@@ -257,7 +257,7 @@ verbose_usage = (
 # Parser for OS/8 attach spec.
 
 
-def parse_attach(action_plan: ActionPlan, match: Match[str], imagename: str):
+def parse_attach(action_plan: ActionPlan, match: Match[str], imagename: str, zero:bool=False):
     if match.group(2) == None or match.group(2) == "":
         abort_prog("Need unit number for: " + match.group(1) + ".")
 
@@ -272,8 +272,12 @@ def parse_attach(action_plan: ActionPlan, match: Match[str], imagename: str):
             )
         else:
             action_plan["sys"] = attach_spec
+            if debug_arg and zero: print("Someone asked to zero system device " + imagename + ". Nope!")
     else:
+        attach_spec["zero"] = True
+        if debug_arg: print("We will zero " + imagename + ".")
         action_plan["mount"].append(attach_spec)
+
 
 
 #### parse_action_file #################################################
@@ -485,7 +489,12 @@ def parse_args() -> ActionPlan:
                 if idx + 1 == numargs:  # Need filename, but no args left.
                     abort_prog("No image file name.")
                 idx += 1
-                parse_attach(action_plan, m, sys.argv[idx])
+                imagename = sys.argv[idx]
+                zero = False
+                if idx + 1 < numargs:   # Make sure we can look for -z option
+                    if sys.argv[idx + 1] == "-z":    # zero pre-existing images
+                        zero = True
+                parse_attach(action_plan, m, imagename, zero)                        
 
             # Do file parser if we didn't get an OS/8 attach spec.
             else:
@@ -668,6 +677,8 @@ def main():
         if os.path.exists(imagename):
             if verbose_arg or debug_arg:
                 print("Modifying existing " + simh_dev + " image " + imagename)
+            if att_spec["zero"]:
+                images_to_zero.append(att_spec)
         else:
             if verbose_arg or debug_arg:
                 print("Will create a new image file named: " + imagename)
