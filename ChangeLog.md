@@ -13,7 +13,7 @@ found in `ock`.)
 
 ### Bug Fixes
 
-* Confirm and fix Upcase bug in `ock` environment.
+
 
 ### Pie in the Sky
 
@@ -58,6 +58,11 @@ packaging.
 bootscript and compiler improvements.
 * Fixed `os8-cp` install ordering (2024-02) to ensure it comes
 after `os8-run`.
+* Fixed `SET TTY NO SCOPE` operation under v3f and ock. Page zero
+literals moved in `OS8.PA`, but `SET` had old locations hard coded
+in `KBMTBL`. Source change in ock. Patch in v3f.
+* Rewrite of `LCSYS.BI` and `UCSYS.BI` to avoid breaking
+no-scope rubout support for v3d, v3f, and ock.
 
 ### Host Integration & Build System
 
@@ -72,6 +77,9 @@ parameterized with `@PYCMD@`.
 * Improved `systemd` unit files (e.g., `Type=notify` support).
 * `bosi prepare` now regenerates shredded SSH host keys on first
 boot, removing a manual step.
+* Problem with rebuilding ock fixed. Root cause: Missing -z
+support in os8-cp. Implemented for command line arguments.
+Future work would be needed to add it for the action plan file.
 
 ### Developer Tooling
 * Python code updated to enforce strict type checking.

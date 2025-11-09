@@ -82,14 +82,15 @@ class AttachSpec(TypedDict, total=True):
     simh_name: str
     unit: str
     image: str
+    zero: bool
 
 
 def default_attach_spec() -> AttachSpec:
-    return {"simh_name": "rk", "unit": "0", "image": _default_sys_path}
+    return {"simh_name": "rk", "unit": "0", "image": _default_sys_path, "zero": False}
 
 
 def empty_attach_spec() -> AttachSpec:
-    return {"simh_name": "", "unit": "", "image": ""}
+    return {"simh_name": "", "unit": "", "image": "", "zero": False}
 
 
 def is_empty_attach_spec(spec: AttachSpec) -> bool:
