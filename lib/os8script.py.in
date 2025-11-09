@@ -678,6 +678,8 @@ class OS8Script:
             return "fail"
         if self.verbose:
             print("line: " + str(self.line_ct_stack[0]) + ": include " + path)
+        else:
+            print("    Running included file: " + path)
         return self.run_script_file(path)
 
     #### enable_option_command ###########################################
