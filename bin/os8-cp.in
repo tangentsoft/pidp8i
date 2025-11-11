@@ -274,8 +274,9 @@ def parse_attach(action_plan: ActionPlan, match: Match[str], imagename: str, zer
             action_plan["sys"] = attach_spec
             if debug_arg and zero: print("Someone asked to zero system device " + imagename + ". Nope!")
     else:
-        attach_spec["zero"] = True
-        if debug_arg: print("We will zero " + imagename + ".")
+        if zero: 
+            attach_spec["zero"] = True
+            if debug_arg: print("We will zero " + imagename + ".")
         action_plan["mount"].append(attach_spec)
 
 
