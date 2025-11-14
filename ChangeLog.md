@@ -58,6 +58,10 @@ literals moved in `OS8.PA`, but `SET` had old locations hard coded
 in `KBMTBL`. Source change in ock. Patch in v3f.
 * Rewrite of `LCSYS.BI` and `UCSYS.BI` to avoid breaking
 no-scope rubout support for v3d, v3f, and ock.
+* `os8-cp` Changed to mount system device as a scratch
+image, thereby enabling mutual exclusion when running
+multiple instances. Documented that this means writes
+to `SYS:` and `DSK:` won't persist.
 
 ### Host Integration & Build System
 
