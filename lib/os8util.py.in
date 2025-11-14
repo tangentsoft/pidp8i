@@ -39,6 +39,8 @@ import sys
 import re
 from typing import NoReturn, TypedDict
 import argparse
+import tempfile
+import shutil
 
 # Our local modules
 from pidp8i import *
@@ -216,3 +218,51 @@ def file_list_from_expect(before: str) -> list[str]:
         fname = m.group(1) + "." + m.group(2)
         file_list.append(fname)
     return file_list
+
+#### make_scratch ####################################################
+# Stand-alone version imported from os8script class. 
+# Create a copy of the contents of image file using the python
+# method to create a secure, named temp filename.
+# The caller has split the image file name into a base path,
+# and an extension which we use.
+# After copying the source image, the file is closed and the name
+# of the scratch file is returned.
+# If no scratch file is created return the empty string.
+
+def make_scratch(base_imagename: str, extension: str, debug=False) -> str:
+    try:
+        src_image = open(base_imagename + extension, "rb")
+    except IOError:
+        print("Open of imagefile " + base_imagename + extension + " failed.")
+        return ""
+
+    dest_image = tempfile.NamedTemporaryFile(
+        mode="w+b", prefix=base_imagename + "-temp-", suffix=extension, delete=False
+    )
+    destname = dest_image.name
+    if debug:
+        print("Temp file name is: " + destname)
+
+    try:
+        shutil.copyfileobj(src_image, dest_image)
+    except shutil.Error as e:
+        print(
+            "Copy of imagefile "
+            + base_imagename
+            + extension
+            + " to scratch failed with error: "
+            + str(e)
+        )
+        return ""
+    except IOError as e:
+        print(
+            "Copy of imagefile "
+            + base_imagename
+            + extension
+            + ", failed with IOError: "
+            + str(e)
+        )
+        return ""
+    src_image.close()
+    dest_image.close()
+    return destname
