@@ -120,6 +120,8 @@ TERSE_USAGE = (
 
     Specifying an action file overrides any device or file argument
     previously specified on the command line.
+    
+    Reminder: os8-cp actions writing to SYS: and DSK: will be lost.
 
     Example: 
     """
@@ -202,8 +204,13 @@ verbose_usage = (
     already exist, are created. Their directories are initalized
     with the ZERO command. Multi-partition devices initialize all.
 
-    A future version will include a default system device if
-    no dev system mount is made.
+    If no system device is specified, rk0 will get bin/v3d.patched.rk05
+    
+    The OS/8 system device gets written in normal operation.
+    To prevent corruption from multiple simultaneous runs of os8-cp
+    we mount the system device in a scratch copy.
+    The default drive DSK: generally co-exists with SYS.
+    Writing to these devices will be lost.
 
     Examples:
 
@@ -211,14 +218,14 @@ verbose_usage = (
 
     ...will boot from my.tu56, which is presumed to be a bootable OS/8
     DECtape attached to SIMH device TD0.  The RK05 disk image my.rk05
-    will be attached to RK0, since the default boot disk is not attached
-    there in this example.  It will copy POSIX-side file foo to DSK:FOO
+    will be attached to RK0.  It will copy POSIX-side file foo to DSK:FOO
     which will probably be interpreted as DTA0:FOO by the typical BUILD
     options for a bootable OS/8 TU56 DECtape.  Beware therefore of using
-    the generic SYS: and DSK: device names!  You would be better advised
-    to use DTA0:, RKA0: or RKB0: as the destination in this example.
+    the generic SYS: and DSK: device names!  They're mounted as scratch
+    images and changes go poof! Instead use DTA0:, RKA0: or RKB0: as 
+    the destination in this example.
 
-        $ os8-cp -td0s my.tu56 -rx1 my.rx01 foo RXA1:
+        $ os8-cp -td0s my.tu56 -rk1 my.rk05 foo RKB1:
 
     This fixes the almost-certainly incorrect use of DSK: in the prior 
     example.
@@ -239,9 +246,9 @@ verbose_usage = (
     Then file name case is preserved.  This behavior is overridden
     if you give a complete file name for the destination:
 
-        $ os8-cp my-long-file-name.txt DSK:MLF.FD
+        $ os8-cp -rk1 my.rk05 my-long-file-name.txt RKB1:MLF.FD
 
-    If you gave "DSK:" as the destination instead, you would have gotten
+    If you gave "RKB1:" as the destination instead, you would have gotten
     "MY-LON.TX" as the desintation file name instead.
 
     Give -d to run in debug mode.
@@ -661,6 +668,16 @@ def main():
     imagename = att_spec["image"]
     if not os.path.exists(imagename):
         abort_prog("Requested boot image file: " + imagename + " not found.")
+    # We need to create a scratch version of the boot dev to enforce mutual exclusion
+    # from possible simultaneous runs of os8-cp.
+    dot = imagename.rindex(".")
+    base_imagename = imagename[:dot]
+    extension = imagename[dot:]
+    copy_imagename = make_scratch(base_imagename, extension, debug_arg)
+    if copy_imagename == "":
+        abort_prog("Could not create scratch image for " + imagename)
+    imagename = copy_imagename
+    sys_scratch_image = imagename
     if verbose_arg or debug_arg:
         print("Attaching " + simh_boot_dev + " to " + imagename)
     s.simh_cmd("att " + simh_boot_dev + " " + imagename, debug=debug_arg)
@@ -810,6 +827,12 @@ def main():
     if verbose_arg or debug_arg:
         print("Quitting simh.")
     s.child.sendline("quit")
+    
+    # Clean up scratch system image.
+    # abort_prog may leave it lying about.
+    if verbose_arg:
+        print("Deleting scratch_copy: " + sys_scratch_image)
+    os.remove(sys_scratch_image)
 
 
 if __name__ == "__main__":

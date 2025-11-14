@@ -45,13 +45,13 @@ import re
 from string import Template
 from typing import Union, TextIO, Optional, Pattern
 from _collections_abc import Callable
-import tempfile
-import shutil
 import time
+import shutil
 
 # Our local modules
 from pidp8i import dirs, util
 from simh import Simh, InputRePattern
+from os8util import make_scratch
 
 # Script Language Version
 # Update this version number as the language evolves.
@@ -1427,54 +1427,7 @@ class OS8Script:
         self.simh.simh_test_result(reply, "Prompt", "umount_command")
         return "success"
 
-    #### make_scratch ####################################################
-    # Create a copy of the contents of image file using the python
-    # method to create a secure, named temp filename.
-    # The caller has split the image file name into a base path,
-    # and an extension which we use.
-    # After copying the source image, the file is closed and the name
-    # of the scratch file is returned.
-    # If no scratch file is created return the empty string.
-
-    def make_scratch(self, base_imagename: str, extension: str) -> str:
-        try:
-            src_image = open(base_imagename + extension, "rb")
-        except IOError:
-            print("Open of imagefile " + base_imagename + extension + " failed.")
-            return ""
-
-        dest_image = tempfile.NamedTemporaryFile(
-            mode="w+b", prefix=base_imagename + "-temp-", suffix=extension, delete=False
-        )
-        destname = dest_image.name
-        if self.debug:
-            print("Temp file name is: " + destname)
-
-        try:
-            shutil.copyfileobj(src_image, dest_image)
-        except shutil.Error as e:
-            print(
-                "Copy of imagefile "
-                + base_imagename
-                + extension
-                + " to scratch failed with error: "
-                + str(e)
-            )
-            return ""
-        except IOError as e:
-            print(
-                "Copy of imagefile "
-                + base_imagename
-                + extension
-                + ", failed with IOError: "
-                + str(e)
-            )
-            return ""
-        src_image.close()
-        dest_image.close()
-        self.scratch_list.append(destname)
-        return destname
-
+    
     #### mount_command ###################################################
     # mount <simh-device> <image-file> [option ...]
     #
@@ -1557,10 +1510,11 @@ class OS8Script:
                     )
                     return "die"
             if "scratch" in parts[1:]:
-                copy_imagename = self.make_scratch(base_imagename, extension)
+                copy_imagename = make_scratch(base_imagename, extension, self.debug)
                 if copy_imagename == "":
                     return "die"
                 imagename = copy_imagename
+                self.scratch_list.append(imagename)
 
             if "readonly" in parts[1:] or "ro" in parts[1:]:
                 if copy_imagename != "":
