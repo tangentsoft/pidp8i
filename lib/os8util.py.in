@@ -229,16 +229,20 @@ def file_list_from_expect(before: str) -> list[str]:
 # of the scratch file is returned.
 # If no scratch file is created return the empty string.
 
-def make_scratch(base_imagename: str, extension: str, debug=False) -> str:
+def make_scratch(base_imagename: str, extension: str, debug:bool=False) -> str:
     try:
         src_image = open(base_imagename + extension, "rb")
     except IOError:
         print("Open of imagefile " + base_imagename + extension + " failed.")
         return ""
 
+    dir_path = os.path.dirname(base_imagename) or None  # None means use system temp
+    filename_only = os.path.basename(base_imagename)
+
     dest_image = tempfile.NamedTemporaryFile(
-        mode="w+b", prefix=base_imagename + "-temp-", suffix=extension, delete=False
+        mode="w+b", dir=dir_path, prefix=filename_only + "-temp-", suffix=extension, delete=False
     )
+
     destname = dest_image.name
     if debug:
         print("Temp file name is: " + destname)
