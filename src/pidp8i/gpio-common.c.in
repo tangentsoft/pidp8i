@@ -346,13 +346,6 @@ static void report_ss(int row, int col, int ss,
     pss->last_change = na_ms;
 
     int mask = 1 << col;
-#ifdef INVERT_DEP
-    // If the DEP(osit) switch is mounted in reverse orientation, i.e.
-    // active "up" as on a real PDP-8/I, logically invert the value here.
-    // Thus the outside world does not need to know anything about it.
-    if (row == 2 && mask == SS2_DEP)
-        ss = !ss;
-#endif
 
     if (ss) switchstatus[row] |=  mask;
     else    switchstatus[row] &= ~mask;
@@ -370,6 +363,16 @@ static void report_ss(int row, int col, int ss,
 static void debounce_switch(int row, int col, int ss, ms_time_t now_ms)
 {
     struct switch_state* pss = &gss[row][col];
+
+#ifdef INVERT_DEP
+    // If the DEP(osit) switch is mounted in reverse orientation, i.e.
+    // active "up" as on a real PDP-8/I, invert the raw GPIO value here
+    // BEFORE any debouncing or state management. This ensures both
+    // gss[].stable_state and switchstatus[] see the same inverted value.
+    if (row == 2 && (1 << col) == SS2_DEP) {
+        ss = !ss;
+    }
+#endif
 
     if (!gss_initted) {
         // First time thru, so set this switch's module-global and
