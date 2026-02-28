@@ -23,8 +23,8 @@ found in `ock`.)
 
 ----
 
-<a id="2025xxxx"></a>
-## Version 2025.xx.yy — Not yet released
+<a id="2026-04-13"></a>
+## Version 2026.04.13 — Not yet released
 
 This release rolls up over four years of development since 2021-02-14.  
 It lists both **planned work** (not yet merged) and **highlights**
@@ -47,6 +47,8 @@ math from FORTRAN IV (contributed by Rick Murphy).
 
 ### OS/8 Environment & Tools
 
+* Planned: Conversion from v3d to ock (the OS/8 Combined Kit
+run images built from source as the default.
 * Merged `clean-os8-packs` branch (2023-03) to improve OS/8 disk
 packaging.
 * Merged `cc8-merge` branch (2022-06) with alternate OS/8
