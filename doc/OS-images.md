@@ -21,7 +21,7 @@ The download contains:
 | `pidp8i-*.img` | the OS image, based on Debian Trixie Lite |
 | `MANIFEST.txt` | SHA-256 hash and file size for the OS image file |
 
-## WiFi Setup (Optional)
+## <a id="wifi"></a>WiFi Setup (Optional)
 
 If you intend to run your PiDP-8/I headless over WiFi, you can pre-configure
 your network credentials before first boot. After flashing, the SD card's boot

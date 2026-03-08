@@ -14,39 +14,39 @@ Before release, you must:
 Or reclassify them, of course.
 
 Most of the bug levels simply aid scheduling: Immediate priority bugs
-should be fixed before High, etc. Low priority bugs are "someone should
-fix this someday" type of problems; these are the only ones allowed to
+should be fixed before High, etc. Low priority bugs are “someone should
+fix this someday” type of problems; these are the only ones allowed to
 move from release to release. Think of bugs at this level as analogous
-to the `BUGS` section of a Unix man page: our "low" intent to fix these
+to the `BUGS` section of a Unix man page: our “low” intent to fix these
 problems means they may stay at this level indefinitely, acting only as
-advisories to the software's users.
+advisories to the software’s users.
 
 The Features levels may be read as:
 
 *   **Immediate**: ASAP, or sooner. :)
 *   **High**: Features for the upcoming release.
-*   **Medium**: Features we'll look at lifting to High for the release
+*   **Medium**: Features we’ll look at lifting to High for the release
     after that.
-*   **Low**: "Wouldn't it be nice if..."
+*   **Low**: “Wouldn’t it be nice if...”
 
 
 ## Update SIMH
 
-If `tools/simh-update` hasn't been run recently, you might want to do
+If `tools/simh-update` hasn’t been run recently, you might want to do
 that and re-test before publishing a new version.
 
 
 ## Test
 
-1.  Build the software on the version of Raspberry Pi OS we'll use for
-    the binary OS image, below. Fix any problems.
+1.  Build the software on the version of Raspberry Pi OS we’ll use for
+    the binary OS image, [below](#image). Fix any problems.
 
 2.  Run `make test` on the build host. Fix any problems.
 
 3.  Repeat above on [all other platforms previously known to work][oscomp].
     Update the article to list caveats and such, or fix the problems.
 
-(See "[How the PiDP-8/i Software Is Tested](./testing.md)" for details
+(See “[How the PiDP-8/i Software Is Tested](./testing.md)” for details
 on the philosophy and methods behind this process.)
 
 [oscomp]: https://tangentsoft.com/pidp8i/wiki?name=OS+Compatibility
@@ -55,11 +55,11 @@ on the philosophy and methods behind this process.)
 ## Publish OS/8 RK05s
 
 Re-configure the software with default settings, remove `bin/*.rk05`,
-rebuild, and run `tools/publish-os8` to send the "final" OS/8 disk
+rebuild, and run `tools/publish-os8` to send the “final” OS/8 disk
 images for this version of the software up to tangentsoft.com as
 unversioned assets.
 
-Update the date stamp in the "OS/8 RK05 Media" section of the project
+Update the date stamp in the “OS/8 RK05 Media” section of the project
 home page.
 
 
@@ -68,7 +68,7 @@ home page.
 Trawl the Fossil timeline for user-visible changes since the last
 release, and write them up in user-focused form into [the `ChangeLog.md`
 file][cl]. If a regular user of the software cannot see a given change,
-it shouldn't go in the `ChangeLog.md`; let it be documented via the
+it shouldn’t go in the `ChangeLog.md`; let it be documented via the
 timeline only.
 
 Immediately prior to release, `/doc`, `/dir`, `/file` and similar links
@@ -92,7 +92,7 @@ stops immediately, so check its output for errors before continuing.
 
 The zip and tarball links on the front page produce files named after
 the date of the release. Those dates need to be updated immediately
-after tagging the release, since they point at the "release" tag applied
+after tagging the release, since they point at the “release” tag applied
 by the previous step, so they begin shipping the new release immediately
 after tagging it.
 
@@ -100,35 +100,33 @@ after tagging it.
 ## <a id="image"></a>Produce the Binary OS Image
 
 The binary OS image is built using [rpi-image-gen][rig] on a Raspberry
-Pi 5 build host running Debian Trixie. This replaces the legacy `bosi`
-tool. See `tools/pidp8i-image-gen/README.md` for background on the
-migration.
+Pi 5 build host running the latest version of the Raspberry Pi OS.  This
+replaces the [legacy `bosi` scheme](#legacy). See
+`tools/pidp8i-image-gen/README.md` for background on the migration.
 
-The image targets 64-bit ARM (Debian Trixie) and supports the Pi Zero 2
-W, Pi 3, Pi 4, and Pi 5. The original Pi Zero (ARMv6) is no longer
-supported by this process; see [Legacy ARMv6 Images](#legacy) below.
+This process is restricted to 64-bit ARM targets.  It is therefore known
+to work with the latest Pi 5 down to the Pi Zero 2 W.
 
 ### Prerequisites
 
-*   A Raspberry Pi running 64-bit Raspberry Pi OS (Debian Bookworm or
-    Trixie, arm64). A Pi 4 or Pi 5 is recommended for build speed, but
-    any 64-bit Pi will work. Alternatively, rpi-image-gen supports
-    QEMU cross-builds on x86 and containerized builds, though these
-    are not formally tested for PiDP-8/I images.
+*   A qualifying Raspberry Pi to use as a build host.  We recommend at
+    least a Pi 4 to get decent build speed.  Alternatively,
+    `rpi-image-gen` supports QEMU cross-builds on x86 and containerized
+    builds, though these are not formally tested for PiDP-8/I images.
 
 *   `rpi-image-gen` cloned to `~/rpi-image-gen`:
 
-        $ git clone https://github.com/raspberrypi/rpi-image-gen ~/rpi-image-gen
+        $ cd ~
+        $ git clone https://github.com/raspberrypi/rpi-image-gen
 
-*   Required packages installed on the build host — rpi-image-gen
-    provides a script for this:
+*   Required packages installed on the build host:
 
         $ cd ~/rpi-image-gen
         $ sudo ./install_deps.sh
 
-*   The pidp8i-image-gen sub-tree synced to ~/pidp8i-image-gen on the Pi 5:
+*   The `pidp8i-image-gen` sub-tree synced to ~/pidp8i-image-gen on the Pi 5:
 
-        $ rsync -av --delete ~/trunk/pidp8i-image-gen/ pi5:~/pidp8i-image-gen/
+        $ rsync -av --delete ~/trunk/pidp8i-image-gen/ pi5:pidp8i-image-gen/
 
 ### Build the Image
 
@@ -139,22 +137,24 @@ On the Pi 5:
 
 The output image is written to `~/rpi-image-gen/work/deploy-<date>/pidp8i-trixie.img`.
 
-To build for a specific target device:
+To build for a different target device than the build host:
 
     $ sudo ./rpi-image-gen build -S ~/pidp8i-image-gen -c pidp8i-trixie.yaml \
         -- IGconf_device_layer=rpizero2w
 
 ### Test the Image
 
-1.  Flash the image to a microSD card and boot it on a Pi 3 or Pi 4.
-2.  On first boot the system will reboot automatically after installing
+1.  Flash the image to a microSD card and boot it on a suitable target.
+2.  [Edit the WiFi config][wifi] before first boot.
+3.  On first boot the system will reboot automatically after installing
     the simulator service. After the second boot, the front panel lights
     should begin blinking.
-3.  Verify SSH works: `ssh pidp8i@pidp8i.local`
-4.  Verify password change is forced on first login.
-5.  Verify WiFi setup works by editing `wpa_supplicant-wlan0.conf` on
-    the boot partition before first boot.
+4.  Verify SSH works: `ssh pidp8i@pidp8i.local`, implicitly testing the
+    applied local WiFi configuration.
+5.  Verify password change is forced on first login.
 6.  Run `pidp8i` and confirm OS/8 is running.
+
+[wifi]: ./OS-images.md#wifi
 
 ### Package the Release
 
@@ -172,15 +172,16 @@ Once testing is complete, create the release zip on the Mac:
 Update the download links and image size on the project home page.
 
 
-## <a id="legacy"></a>Legacy ARMv6 Images (bosi)
+## <a id="legacy"></a>ARMv6 Images
 
-The original `bosi` tool is preserved in `tools/bosi` for anyone who
-needs to produce images for the original Pi Zero (BCM2835, ARMv6). This
-platform is no longer supported by `rpi-image-gen`. The last `bosi`-
-produced images were based on Raspberry Pi OS Buster Lite (Debian 10).
+The legacy [`bosi`](../tools/bosi) tool can
+produce images for the 32-bit ARMv6 Pi boards (BCM2835), including the
+original Raspberry Pi, the Pi 2, and the Pi Zero. This
+platform is no longer supported by `rpi-image-gen`. The last images
+produced this way were based on Raspberry Pi OS Buster (v10) Lite.
 
-See the legacy build instructions in the `bosi` script itself and the
-historical record in `tools/bosi` for the full procedure.
+See the legacy build instructions in the `bosi` script itself for
+the full procedure.
 
 
 ## Publicizing
