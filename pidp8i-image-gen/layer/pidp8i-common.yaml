@@ -1,7 +1,7 @@
 # METABEGIN
 # X-Env-Layer-Name: pidp8i-common
 # X-Env-Layer-Desc: PiDP-8/I software stack for all supported targets
-# X-Env-Layer-Version: 1.6.0
+# X-Env-Layer-Version: 1.8.0
 # X-Env-Layer-Requires: rpi-user-credentials, rpi-essential-base, openssh-server
 # METAEND
 ---
@@ -61,11 +61,10 @@ mmdebstrap:
         set -e
         fossil clone -u https://tangentsoft.com/pidp8i museum/pidp8i.fossil
         cd pidp8i
-        fossil open ~/museum/pidp8i.fossil release
+        fossil open ~/museum/pidp8i.fossil trunk
         fossil set autosync pullonly
         ./configure
         tools/mmake
-        bin/teco-pi-demo -b
       '
 
     # Phase 3: Install built artifacts system-wide (runs as root)
