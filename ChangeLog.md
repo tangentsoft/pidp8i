@@ -7,8 +7,7 @@
 ### Major Features
 
 * Switch from `v3d` to `ock` as the default run-time OS/8
-environment. (Prerequisite: fix the Upcase/`SET TTY NO SCOPE` bug
-found in `ock`.)
+environment. 
 * Software support for inverted Deposit front panel switch.
 
 ### Bug Fixes
@@ -109,6 +108,37 @@ Future work would be needed to add it for the action plan file.
 * Various README cleanups and improved error messages for common
 user mistakes.
 * Update UW FOCAL documentation: `FTIM` and `FPAL`
+
+### Binary OS Image Build System
+
+* Replaced the legacy `bosi` bash script with a modern
+  [rpi-image-gen](https://github.com/raspberrypi/rpi-image-gen)-based
+  build pipeline (`tools/pidp8i-image-gen/`). Images are now built
+  entirely inside a chroot on a Raspberry Pi 5 host, eliminating the
+  need for a live target system during the build.
+
+* The new images are based on **Debian Trixie** (64-bit ARM) rather
+  than Raspberry Pi OS Buster Lite (Debian 10, end-of-life 2022).
+
+* The NLS (No Lamp Simulator) image variant is retired. The Pi Zero 2
+  W — the new minimum supported target — is fast enough to build the
+  OS/8 RK05 disk images from source.
+
+* The original Pi Zero (BCM2835, ARMv6) is no longer supported by the
+  binary image build process. The legacy `bosi` tool is preserved in
+  `tools/bosi` for anyone who needs ARMv6 images.
+
+* Binary images now support headless WiFi setup: edit
+  `wpa_supplicant-wlan0.conf` on the boot partition before first boot
+  to pre-configure your network credentials.
+
+* SSH is enabled and working out of the box. The manual
+  `dpkg-reconfigure openssh-server` step previously required is no
+  longer needed.
+
+* The default password has changed from to satisfy modern password
+  complexity requirements.
+
 
 <a id="2022xxyy"></a>
 ## Version 2022.xx.yy — Alas, never happened.

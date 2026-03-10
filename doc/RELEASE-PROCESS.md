@@ -14,34 +14,34 @@ Before release, you must:
 Or reclassify them, of course.
 
 Most of the bug levels simply aid scheduling: Immediate priority bugs
-should be fixed before High, etc. Low priority bugs are "someone should
-fix this someday" type of problems; these are the only ones allowed to
+should be fixed before High, etc. Low priority bugs are “someone should
+fix this someday” type of problems; these are the only ones allowed to
 move from release to release. Think of bugs at this level as analogous
-to the `BUGS` section of a Unix man page: our "low" intent to fix these
+to the `BUGS` section of a Unix man page: our “low” intent to fix these
 problems means they may stay at this level indefinitely, acting only as
-advisories to the software's users.
+advisories to the software’s users.
 
 The Features levels may be read as:
 
 *   **Immediate**: ASAP, or sooner. :)
 *   **High**: Features for the upcoming release.
-*   **Medium**: Features we'll look at lifting to High for the release
+*   **Medium**: Features we’ll look at lifting to High for the release
     after that.
-*   **Low**: "Wouldn't it be nice if..."
+*   **Low**: “Wouldn’t it be nice if...”
 
 
 ## Update SIMH
 
-If `tools/simh-update` hasn't been run recently, you might want to do
+If `tools/simh-update` hasn’t been run recently, you might want to do
 that and re-test before publishing a new version.
 
 
 ## Test
 
-1.  Build the software on the version of Raspberry Pi OS we’ll
-    [use for BOSI, below](#bosi). Fix any problems.
+1.  Build the software on the version of Raspberry Pi OS we’ll use for
+    the binary OS image, [below](#image). Fix any problems.
 
-2.  Run `make test` on the BOSI host. Fix any problems.
+2.  Run `make test` on the build host. Fix any problems.
 
 3.  Repeat above on [all other platforms previously known to work][oscomp].
     Update the article to list caveats and such, or fix the problems.
@@ -55,11 +55,11 @@ on the philosophy and methods behind this process.)
 ## Publish OS/8 RK05s
 
 Re-configure the software with default settings, remove `bin/*.rk05`,
-rebuild, and run `tools/publish-os8` to send the "final" OS/8 disk
+rebuild, and run `tools/publish-os8` to send the “final” OS/8 disk
 images for this version of the software up to tangentsoft.com as
 unversioned assets.
 
-Update the date stamp in the "OS/8 RK05 Media" section of the project
+Update the date stamp in the “OS/8 RK05 Media” section of the project
 home page.
 
 
@@ -68,7 +68,7 @@ home page.
 Trawl the Fossil timeline for user-visible changes since the last
 release, and write them up in user-focused form into [the `ChangeLog.md`
 file][cl]. If a regular user of the software cannot see a given change,
-it shouldn't go in the `ChangeLog.md`; let it be documented via the
+it shouldn’t go in the `ChangeLog.md`; let it be documented via the
 timeline only.
 
 Immediately prior to release, `/doc`, `/dir`, `/file` and similar links
@@ -82,7 +82,7 @@ to the `release` branch, since this document describes prior releases.
 
 Run `make release` to check the `ChangeLog.md` file changes in, merge
 trunk to the `release` branch, and apply a tag of the form vYYYYMMDD to
-that marge checkin.
+that merge checkin.
 
 It runs entirely automatically unless an error occurs, in which case it
 stops immediately, so check its output for errors before continuing.
@@ -92,119 +92,112 @@ stops immediately, so check its output for errors before continuing.
 
 The zip and tarball links on the front page produce files named after
 the date of the release. Those dates need to be updated immediately
-after tagging the release, since they point at the "release" tag applied
+after tagging the release, since they point at the “release” tag applied
 by the previous step, so they begin shipping the new release immediately
 after tagging it.
 
 
-## <a id="bosi"></a>Produce the Normal Binary OS Image
+## <a id="image"></a>Produce the Binary OS Image
 
-Start with the latest version of [Raspberry Pi OS Lite][os] on a multi-core
-Raspberry Pi.
+The binary OS image is built using [rpi-image-gen][rig] on a Raspberry
+Pi 5 build host running the latest version of the Raspberry Pi OS.  This
+replaces the [legacy `bosi` scheme](#legacy). See
+`tools/pidp8i-image-gen/README.md` for background on the migration.
 
-1.  If the version of the base OS has changed since the last binary OS
-    image was created, download the new one. Be sure to update the “`$os`”
-    variable at the top of `tools/bosi` to match if the major version
-    has changed.
+This process is restricted to 64-bit ARM targets.  It is therefore known
+to work with the latest Pi 5 down to the Pi Zero 2 W.
 
-    While the OS is downloading, zero the SD card you're going to use
-    for this, so the prior contents don't affect this process.
-    
-    Blast the base OS image onto the cleaned SD card.
+### Prerequisites
 
-2.  Boot it up on a multi-core Pi.
+*   A qualifying Raspberry Pi to use as a build host.  We recommend at
+    least a Pi 4 to get decent build speed.  Alternatively,
+    `rpi-image-gen` supports QEMU cross-builds on x86 and containerized
+    builds, though these are not formally tested for PiDP-8/I images.
 
-    Log in as user `pi`, password `raspberry`, then retreive and
-    initialize BOSI:
+*   `rpi-image-gen` cloned to `~/rpi-image-gen`:
 
-        $ wget https://tangentsoft.com/bosi
-        $ chmod +x bosi
-        $ exec sudo ./bosi init
+        $ cd ~
+        $ git clone https://github.com/raspberrypi/rpi-image-gen
 
-    The `exec` bit is required so that the `bosi` invocation is run as
-    root without any processes running as `pi` in case the `init` step
-    sees that user `pi` hasn't been changed to `pidp8i` here: the
-    `usermod` command we give to make that change will refuse to do what
-    we ask if there are any running processes owned by user `pi`.
+*   Required packages installed on the build host:
 
-    It will either reboot the system after completing its tasks
-    successfully or exit early, giving the reason it failed.
+        $ cd ~/rpi-image-gen
+        $ sudo ./install_deps.sh
 
-3.  Log in as user `pidp8i` since the prior step changed it from `pi`.
-    The password remains unchanged at this point.
+*   The `pidp8i-image-gen` sub-tree synced to ~/pidp8i-image-gen on the Pi 5:
 
-    Clone the software repo and build the software:
+        $ rsync -av --delete ~/trunk/pidp8i-image-gen/ pi5:pidp8i-image-gen/
 
-        $ ./bosi build [nls]
+### Build the Image
 
-    Adding the “nls” parameter lets the slow single-core Pi build share
-    the multicore ILS build’s OS/8 images, saving a tremendous amount of
-    build time.
+On the Pi 5:
 
-    On reboot, say `top -H` to make sure the software is running and
-    that the CPU percentages are reasonable for the platform: if the CPU
-    is mostly idle, the simulator isn’t running, and you need to figure
-    out why before proceeding.
+    $ cd ~/rpi-image-gen
+    $ sudo ./rpi-image-gen build -S ~/pidp8i-image-gen -c pidp8i-trixie.yaml
 
-    You may also want to check that it is running properly with a
-    `pidp8i` command.  Is the configuration line printed by the
-    simulator correct?  Does OS/8 run?  Are there any complaints from
-    SIMH, such as about insufficient CPU power?
+The output image is written to `~/rpi-image-gen/work/deploy-<date>/pidp8i-trixie.img`.
 
-4.  Do the final inside-the-image steps:
+To build for a different target device than the build host:
 
-        $ ./bosi prepare
+    $ sudo ./rpi-image-gen build -S ~/pidp8i-image-gen -c pidp8i-trixie.yaml \
+        -- IGconf_device_layer=rpizero2w
 
-5.  After the Pi shuts down, move the SD card to a micro SD card reader plugged
-    into the Mac¹ and say:
+### Test the Image
 
-        $ bosi image [nls]
+1.  Flash the image to a microSD card and boot it on a suitable target.
+2.  [Edit the WiFi config][wifi] before first boot.
+3.  On first boot the system will reboot automatically after installing
+    the simulator service. After the second boot, the front panel lights
+    should begin blinking.
+4.  Verify SSH works: `ssh pidp8i@pidp8i.local`, implicitly testing the
+    applied local WiFi configuration.
+5.  Verify password change is forced on first login.
+6.  Run `pidp8i` and confirm OS/8 is running.
 
-    Give "ils" as a parameter or leave it blank for the ILS image.
+[wifi]: ./OS-images.md#wifi
 
-6.  The prior step rewrote the SD card with the image file it created.
-    Boot it up and make sure it still works.  If you're happy with it,
-    give this command *on the Mac*.
+### Package the Release
 
-        $ bosi finish [nls]
+Once testing is complete, create the release zip on the Mac:
 
-    As above, the parameter can be "ils" or left off for the ILS images.
+    $ cd ~/rpi-image-gen/work/deploy-<date>/
+    $ RELEASE=pidp8i-YYYY.MM.DD
+    $ mkdir $RELEASE
+    $ cp pidp8i-trixie.img $RELEASE/$RELEASE.img
+    $ cp ~/trunk/doc/OS-images.md $RELEASE/README.md
+    $ sha256sum $RELEASE/$RELEASE.img > $RELEASE/MANIFEST.txt
+    $ zip -r $RELEASE.zip $RELEASE/
+    $ scp $RELEASE.zip tangentsoft.com:dl/
 
-[os]: https://www.raspberrypi.org/software/operating-systems/
+Update the download links and image size on the project home page.
 
 
-## Produce the "No Lamp Simulator" Binary OS Image
+## <a id="legacy"></a>ARMv6 Images
 
-Do the same series of steps above on a single-core Raspberry Pi, except
-that you give "nls" parameters to the `build`, `image`, and `finish` steps.
+The legacy [`bosi`](../tools/bosi) tool can
+produce images for the 32-bit ARMv6 Pi boards (BCM2835), including the
+original Raspberry Pi, the Pi 2, and the Pi Zero. This
+platform is no longer supported by `rpi-image-gen`. The last images
+produced this way were based on Raspberry Pi OS Buster (v10) Lite.
+
+See the legacy build instructions in the `bosi` script itself for
+the full procedure.
 
 
 ## Publicizing
 
-While the NLS image uploads — the ILS image was already sent in step 7
-in the first pass through the list above — compose the announcement
-message, and modify the front page to point to the new images.  You
-might also need to update the approximate image sizes reported on that
-page.  Post the announcement message and new front page once that second
-upload completes.
+While the image uploads, compose the announcement message and modify the
+front page to point to the new image. Update the approximate image size
+reported on that page. Post the announcement message and new front page
+once the upload completes.
 
 
 ----------------------
 
-### Footnotes
-
-1.  The image production steps could just as well be done on a Linux box
-    or on a Windows box via Cygwin or WSL, but the commands in that
-    final stage change due to OS differences.  Since this document
-    exists primarily for use by the one who uses it, there is little
-    point in having alternatives for other desktop OSes above.  Should
-    someone else take over maintainership, they can translate the above
-    commands for their own desktop PC.
-
-
 ### License
 
-Copyright © 2016-2021 by Warren Young. This document is licensed under
-the terms of [the SIMH license][sl].
+Copyright © 2016-2026 by Warren Young, Bill Cattey. This document is
+licensed under the terms of [the SIMH license][sl].
 
 [sl]: https://tangentsoft.com/pidp8i/doc/trunk/SIMH-LICENSE.md
+[rig]: https://github.com/raspberrypi/rpi-image-gen

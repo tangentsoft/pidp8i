@@ -2,74 +2,110 @@
 
 ## Imaging the SD Card
 
-The Raspberry Pi OS OS images you can download from [the PiDP-8/I development
-site][1] are based on the [official Raspberry Pi OS images][2], so the
-Raspberry Pi Foundation’s [installation guide][3] applies just as well
-to our PiDP-8/I software images.  I particularly like using the
-[Etcher][7] method, even on a POSIX system, since it can write the SD
-card directly from the Zip file, without requiring that you unpack the
-`*.img` file within first.
+The PiDP-8/I OS images available for download from the
+[PiDP-8/I development site](https://tangentsoft.com/pidp8i/) are built on
+Debian Trixie (Debian 13) for 64-bit ARM. You will need an **8 GB or larger**
+microSD card.
 
-As of the 2021.02.14 release, you will need to use a 8 GB or larger
-SD card.  Prior releases allowed use of 2 GB cards, but you can't
-even do an "`apt upgrade`" on such a card after flashing it with a
-fresh copy of the current "Lite" OS image. We jumped from 2 GB to
-8 not only because we don't happen to have any 4 GB cards laying
-around, but because the Raspberry Pi Foundation docs recommend 8 GB
-for this release.
+We recommend using the
+[Raspberry Pi Imager](https://www.raspberrypi.com/software/) to flash the image.
+After downloading and unzipping the image file, open Raspberry Pi Imager, click
+"Choose OS", scroll to the bottom of the list and select "Use custom", then
+select the `pidp8i-*.img` file. Select your SD card and click "Write".
 
-The contents of the Zip file are:
+The download contains:
 
-| File Name         | Description
-|--------------------------------
-| `README.md`       | this file
-| `pidp8i-*.img`    | the OS image, based on Raspberry Pi OS Stretch Lite
-| `MANIFEST.txt`    | SHA-256 hash and file size for the OS image file
+| File Name | Description |
+|---|---|
+| `README.md` | this file |
+| `pidp8i-*.img` | the OS image, based on Debian Trixie Lite |
+| `MANIFEST.txt` | SHA-256 hash and file size for the OS image file |
 
+## <a id="wifi"></a>WiFi Setup (Optional)
+
+If you intend to run your PiDP-8/I headless over WiFi, you can pre-configure
+your network credentials before first boot. After flashing, the SD card's boot
+partition will appear as a small drive on your Mac, Windows, or Linux machine.
+Open it and you will find a file named `wpa_supplicant-wlan0.conf`. Edit it with
+a text editor and fill in your network name and password:
+
+```
+ctrl_interface=DIR=/var/run/wpa_supplicant GROUP=netdev
+update_config=1
+country=US
+
+network={
+    ssid="YourNetworkName"
+    psk="YourPassword"
+    key_mgmt=WPA-PSK
+}
+```
+
+Set `country=` to your
+[two-letter country code](https://en.wikipedia.org/wiki/ISO_3166-1_alpha-2).
+Save the file, eject the SD card, and insert it into your Pi. On first boot the
+WiFi credentials will be installed automatically.
+
+Note that the Raspberry Pi 3B and Pi Zero 2 W support **2.4 GHz WiFi only**.
+If your router broadcasts separate 2.4 GHz and 5 GHz networks, make sure you
+use the SSID of the 2.4 GHz network. These are often distinguished by a `_2G`
+or `_2.4G` suffix, or conversely a `_5G` suffix on the faster network.
+
+If you prefer to configure WiFi after first boot, connect via ethernet and run:
+
+```
+$ sudo raspi-config
+```
+
+Select "System Options" → "Wireless LAN" and follow the prompts.
+
+## First Boot
+
+Insert the SD card into your Pi and apply power. **The first boot takes longer
+than usual** — the PiDP-8/I service is being installed and the system will reboot
+automatically once complete. After the reboot, the front panel lights will begin
+blinking, indicating the simulator is running.
 
 ## Logging In
 
-Aside from having the PiDP-8/I software installed and running, the
-primary difference between our OS images and those provided by the Raspberry
-Pi Foundation is the default user name and password:
+The default login credentials are:
 
-*   **username:** `pidp8i`
-*   **password:** `edsonDeCastro1968`
+- **username:** `pidp8i`
+- **password:** `edsonDeCastro1968!`
 
-You will be made to change that password on first login.
-
-Remember, [the S in IoT stands for Security.][5]  If we want security,
-we have to see to it ourselves!
-
+You will be required to change the password on first login. Remember,
+[the S in IoT stands for Security.](https://www.theregister.com/2024/03/09/opinion_column_security_sjvn/)
 If you do not want your PiDP-8/I to be secure, see our
-"[How to Run a Naked PiDP-8/I][6]" guide.
+[How to Run a Naked PiDP-8/I](https://tangentsoft.com/pidp8i/wiki?name=How+to+Run+a+Naked+PiDP-8/I)
+guide.
 
+You can log in directly with a keyboard and monitor, or via SSH once the Pi is
+on your network:
 
-## <a id="sshd"></a>Enabling the SSH Server
+```
+$ ssh pidp8i@pidp8i.local
+```
 
-The OpenSSH server is enabled and running by default on our OS images,
-but for security reasons, our build process wipes out the generated SSH
-host keys, else they’d be the same on everyone's PiDP-8/I, which would
-be a massive security hole. Unfortunately, the `sshd` service on
-Raspberry Pi OS is not smart enough to regenerate these keys if they are
-missing on boot, so you need to do this once by hand:
+## Using the Simulator
 
-    $ sudo dpkg-reconfigure openssh-server
+The PiDP-8/I simulator starts automatically at boot. To connect to its console:
 
-You should be able to log in via SSH immediately after that command
-completes.
+```
+$ pidp8i
+```
 
-We can’t do this for you automatically because our software doesn’t run
-as root, so our startup script cannot make system-wide changes. This is
-properly one of the tasks for you, the system’s administrator.
+You will find yourself at the OS/8 prompt. To detach from the console and return
+to the Linux shell without stopping the simulator, type `Ctrl-A d`. To stop and
+restart the simulator:
 
-<div id="this-space-intentionally-left-blank" style="min-height:50em"></div>
+```
+$ pidp8i stop
+$ pidp8i start
+```
 
+To test the front panel hardware (do this only after stopping the simulator first):
 
-[1]: https://tangentsoft.com/pidp8i/
-[2]: https://raspberrypi.org/downloads/raspbian/
-[3]: https://raspberrypi.org/documentation/installation/installing-images/
-[4]: https://en.wikipedia.org/wiki/Internet_of_things
-[5]: https://www.theregister.com/2024/03/09/opinion_column_security_sjvn/
-[6]: https://tangentsoft.com/pidp8i/wiki?name=How+to+Run+a+Naked+PiDP-8/I
-[7]: https://www.balena.io/etcher
+```
+$ pidp8i stop
+$ pidp8i-test
+```
