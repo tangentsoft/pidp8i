@@ -66,7 +66,7 @@ def main():
     except RuntimeError as e:
         print("Could not start simulator: " + str(e) + "!")
         exit(1)
-    s.set_logfile(os.fdopen(sys.stdout.fileno(), "w", 0))
+    s.set_logfile(sys.stdout)
 
     # Find and boot the built OS/8 bin disk
     rk = os.path.join(dirs.os8mo, "v3d.rk05")
@@ -105,7 +105,7 @@ def main():
     # factor 8 MIPS / 59 IPS = ~136000, giving about 2.2 million seconds
     # per digit.  Multiplying that by 248 gives ~17 years.
     macro = [
-        r'GZ0J\\UNQN"E 248UN \' BUH BUV HK',
+        r'GZ0J\UNQN"E 248UN \' BUH BUV HK',
         r"QN< J BUQ QN*10/3UI",
         r"QI< \+2*10+(QQ*QI)UA B L K QI*2-1UJ QA/QJUQ",
         r"QA-(QQ*QJ)-2\ 10@I// -1%I >",
