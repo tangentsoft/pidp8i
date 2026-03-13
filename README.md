@@ -25,14 +25,14 @@ This is open source software: you are welcome to
 
 *   A Raspberry Pi with the 40-pin GPIO connector.
 
-*   An SD card imaged with Raspberry Pi OS, either [stock][rpios] or
-    [modified by us][bosi].
+*   An SD card imaged with Raspberry Pi OS [stock][rpios], or with
+    [our pre-built binary OS image][osimg].
 
 *   This software distribution, unpacked somewhere convenient within the
-    filesystem on the Raspberry Pi. That’s already done on [our modified
-    OS images][bosi], in `~/pidp8i`. When adding it to the stock OS, we
-    recommend that you unpack it in your `HOME` directory or somewhere
-    else your user has read/write access.
+    filesystem on the Raspberry Pi. That's already done on [our
+    pre-built binary OS images][osimg], in `~/pidp8i`. When adding it
+    to the stock OS, we recommend that you unpack it in your `HOME`
+    directory or somewhere else your user has read/write access.
 
 *   While those with no Linux and Raspberry Pi knowledge may be able to
     follow our instructions blindly, we recommend that such persons look
@@ -47,16 +47,16 @@ This is open source software: you are welcome to
 
         $ sudo apt update
         $ sudo apt install build-essential libraspberrypi-dev \
-             libncurses-dev perl python3-pexpect python3-yaml
+             libncurses-dev perl python3-pexpect python3-yaml \
+             python3-pkg-resources
 
     Under Homebrew, such as on macOS, say instead:
 
-        $ brew install make perl python
+        $ brew install make perl python python-setuptools
         $ pip3 install --user pexpect pyyaml
 
     On [other compatible OSes][othos], you may need different commands.
 
-[bosi]:  https://tangentsoft.com/pidp8i/#bosi
 [lfm]:   https://www.makershed.com/products/make-linux-for-makers
 [othos]: https://tangentsoft.com/pidp8i/wiki?name=OS+Compatibility
 [rpfd]:  https://www.raspberrypi.org/documentation/
@@ -127,11 +127,10 @@ There are many ways to get the `*.tar.gz` file onto your Pi:
     [`CONTRIBUTING.md` file][ctrb]. (Best for experts or those who wish to
     become experts.)
 
-Alternatively, switch to [the binary OS installation images][bosi],
-which are a copy of Raspberry Pi OS as of our latest stable release,
-with the PiDP-8/I software already downloaded, configured, and installed
-for you.
-
+Alternatively, switch to our pre-built binary OS images based on the
+latest stable release (currently Debian Trixie, 64-bit ARM), with the
+PiDP-8/I software already downloaded, configured, and installed.
+See the [OS images documentation][osimg] for installation instructions.
 
 ### Unpacking the Software on Your Pi <a id="unpacking"></a>
 
@@ -957,7 +956,7 @@ the terms of [the SIMH license][sl].
 
 <div id="this-space-intentionally-left-blank" style="min-height:50em"></div>
 
-
+[osimg]: https://tangentsoft.com/pidp8i/doc/trunk/doc/OS-images.md
 [cprj]:   https://tangentsoft.com/pidp8i/
 [sm1]:    https://obsolescence.wixsite.com/obsolescence/pidp-8-details#i7g9qvpr
 [sm2]:    https://groups.google.com/d/msg/pidp-8/-leCRMKqI1Q/Dy5RiELIFAAJ
