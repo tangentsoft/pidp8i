@@ -103,6 +103,8 @@ Future work would be needed to add it for the action plan file.
 
 ### Documentation & Usability
 
+* Updated README.md to provide a better roadmap to getting different tasks done.
+also split out the long config options section to its own doc.
 * Updated Pikchr flowcharts.
 * Fixed broken Markdown links and rendering problems.
 * Various README cleanups and improved error messages for common
