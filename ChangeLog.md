@@ -73,10 +73,14 @@ consistency. All Python source and examples reformatted.
 * Converted scripts such as
 `examples/host/class-os8script-demo.py` to `.py.in` form,
 parameterized with `@PYCMD@`.
+* Prerequisites for Mac in README.md have been updated to
+reflect the current Python reality, coping with keeping
+a Python 3.9 baseline on systems that may have installed
+much more recent versions and needing compatibility.
 * Updated `auto.def` and `Makefile.in` to support the above.
 * Improved `systemd` unit files (e.g., `Type=notify` support).
 * `bosi prepare` now regenerates shredded SSH host keys on first
-boot, removing a manual step.
+boot, removing a manual step. (Note that `bosi` is now legacy.)
 * Problem with rebuilding ock fixed. Root cause: Missing -z
 support in os8-cp. Implemented for command line arguments.
 Future work would be needed to add it for the action plan file.
@@ -105,6 +109,11 @@ Future work would be needed to add it for the action plan file.
 
 * Updated README.md to provide a better roadmap to getting different tasks done.
 also split out the long config options section to its own doc.
+* Updated Home wiki page to reflect current hardware support,
+legacy status of NLS and single-core images, availability of
+Oscar's pre-built images and build instructions, status of the
+upcoming release, the PDP-8/I front panel vs. PDP-8/e instruction
+set distinction, and updated copyright.
 * Updated Pikchr flowcharts.
 * Fixed broken Markdown links and rendering problems.
 * Various README cleanups and improved error messages for common

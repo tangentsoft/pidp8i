@@ -77,13 +77,13 @@ Not sure where to begin? Pick the row that matches your situation:
              libncurses-dev perl python3-pexpect python3-yaml \
              python3-pkg-resources
 
-<!-- TODO: verify pip/venv behavior on macOS after further Trixie testing -->
-    Under Homebrew, such as on macOS, say instead:
+Under Homebrew, such as on macOS, say instead:
 
-        $ brew install make perl python python-setuptools
-        $ pip3 install --user pexpect pyyaml
+    $ brew install make perl python python-setuptools coreutils
+    $ pip3 install --break-system-packages --user 'setuptools<70' pexpect pyyaml
 
-    On [other compatible OSes][othos], you may need different commands.
+See the [OS Compatibility][othos] page for explanation of these arguments and
+guidance for other platforms.
 
 [lfm]:   https://www.makershed.com/products/make-linux-for-makers
 [othos]: https://tangentsoft.com/pidp8i/wiki?name=OS+Compatibility
