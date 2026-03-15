@@ -25,7 +25,7 @@ and available disk space.
 | [`--enable-savestate`](#savestate) | Persist simulator state across restarts |
 | [`--disable-usb-automount`](#dub) | Disable automatic USB drive mounting |
 | [`--disable-cc8-cross`](#dcc8) | Skip building the CC8 C cross-compiler |
-| [`--use-ock`](#ock) | Boot from OS/8 Combined Kit instead of V3D |
+| [`--runtime`](#copts-runtime) | Choice of runtime boot: Default is 'ock' OS/8 Combined Kit. Alternate is V3D |
 | [`--disable-os8-*`](#disable-os8) | Leave out default OS/8 disk image components |
 | [`--enable-os8-*`](#enable-os8) | Add optional OS/8 disk image components |
 | [`--os8-minimal`](#os8-minimal) | Strip OS/8 disk image to bare minimum |
@@ -270,17 +270,27 @@ to be left off the bootable OS/8 RK05 disk image, as if you'd passed the
 `--disable-os8-cc8` configuration option.
 
 
-## --use-ock <a id="ock"></a>
+## --runtime <a id="copts-runtime"></a>
 
-By default, the boot media used for the IF=0 and IF=7 cases is an
-extended version of OS/8 V3D, as distributed by DEC, plus some patches
-and third-party software additions, per the following sections.
+This option offers a choice of boot media used for the IF=0 and IF=7 cases.
 
-For the late 2020 release, we have another more ambitious option, being
-[the OS/8 Combined Kit][ock], which is the last complete release of OS/8
+Previously the default was an extended version of OS/8 V3D, as distributed
+by DEC, plus some patches we applied. 
+
+We now build the whole OS from source as offered in the 
+[OS/8 Combined Kit][ock], which is the last complete release of OS/8
 released by DEC. (See that link for details.)
 
-Pass this option to boot OCK rather than OS/8 V3D.
+To change back to v3d as the boot image:
+
+    $ ./configure --runtime=v3d && sudo make install
+
+Note that the Combined Kit was also considered v3d with 
+extensions and updates so the startup banner will say,
+"OS/8 V3D Combined Kit".
+
+Whichever OS version gets booted up, it will include our extensions and
+third party software as described below, and configurable by you.
 
 [ock]: https://tangentsoft.com/pidp8i/dir?ci=tip&name=src/os8/ock
 

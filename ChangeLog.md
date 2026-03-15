@@ -6,8 +6,6 @@
 
 ### Major Features
 
-* Switch from `v3d` to `ock` as the default run-time OS/8
-environment. 
 * Software support for inverted Deposit front panel switch.
 
 ### Bug Fixes
@@ -25,9 +23,7 @@ environment.
 <a id="2026-04-13"></a>
 ## Version 2026.04.13 — Not yet released
 
-This release rolls up over four years of development since 2021-02-14.  
-It lists both **planned work** (not yet merged) and **highlights**
-already completed in trunk.
+This release rolls up over four years of development since 2021-02-14.
 
 ### Simulator Core
 
@@ -46,8 +42,10 @@ math from FORTRAN IV (contributed by Rick Murphy).
 
 ### OS/8 Environment & Tools
 
-* Planned: Conversion from v3d to ock (the OS/8 Combined Kit
-run images built from source as the default.
+* Change of default boot environment from v3d to ock (the OS/8 Combined Kit
+run images built from source).
+* Replaced the `use-ock` build option with `runtime` which can be either
+`v3d` or `ock` with `ock` as the default.
 * Merged `clean-os8-packs` branch (2023-03) to improve OS/8 disk
 packaging.
 * Merged `cc8-merge` branch (2022-06) with alternate OS/8

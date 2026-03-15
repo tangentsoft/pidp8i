@@ -282,25 +282,25 @@ A brief summary:
 | [`--enable-savestate`][copts-ss] | Persist simulator state across restarts |
 | [`--disable-usb-automount`][copts-usb] | Disable automatic USB drive mounting |
 | [`--disable-cc8-cross`][copts-cc8] | Skip building the CC8 C cross-compiler |
-| [`--use-ock`][copts-ock] | Boot from OS/8 Combined Kit instead of V3D |
+| [`--runtime`][copts-runtime] | Choice of runtime boot: Default is 'ock' OS/8 Combined Kit. Alternate is V3D |
 | [`--disable-os8-*`][copts-dis] | Leave out default OS/8 disk image components |
 | [`--enable-os8-*`][copts-ena] | Add optional OS/8 disk image components |
 | [`--os8-minimal`][copts-min] | Strip OS/8 disk image to bare minimum |
 
-[copts]:        https://tangentsoft.com/pidp8i/doc/trunk/doc/configure-options.md
-[copts-prefix]: https://tangentsoft.com/pidp8i/doc/trunk/doc/configure-options.md#prefix
-[copts-lc]:     https://tangentsoft.com/pidp8i/doc/trunk/doc/configure-options.md#lowercase
-[copts-nls]:    https://tangentsoft.com/pidp8i/doc/trunk/doc/configure-options.md#nls
-[copts-sm]:     https://tangentsoft.com/pidp8i/doc/trunk/doc/configure-options.md#serial-mod
-[copts-asm]:    https://tangentsoft.com/pidp8i/doc/trunk/doc/configure-options.md#alt-serial-mod
-[copts-thr]:    https://tangentsoft.com/pidp8i/doc/trunk/doc/configure-options.md#throttle
-[copts-ss]:     https://tangentsoft.com/pidp8i/doc/trunk/doc/configure-options.md#savestate
-[copts-usb]:    https://tangentsoft.com/pidp8i/doc/trunk/doc/configure-options.md#dub
-[copts-cc8]:    https://tangentsoft.com/pidp8i/doc/trunk/doc/configure-options.md#dcc8
-[copts-ock]:    https://tangentsoft.com/pidp8i/doc/trunk/doc/configure-options.md#ock
-[copts-dis]:    https://tangentsoft.com/pidp8i/doc/trunk/doc/configure-options.md#disable-os8
-[copts-ena]:    https://tangentsoft.com/pidp8i/doc/trunk/doc/configure-options.md#enable-os8
-[copts-min]:    https://tangentsoft.com/pidp8i/doc/trunk/doc/configure-options.md#os8-minimal
+[copts]:         https://tangentsoft.com/pidp8i/doc/trunk/doc/configure-options.md
+[copts-prefix]:  https://tangentsoft.com/pidp8i/doc/trunk/doc/configure-options.md#prefix
+[copts-lc]:      https://tangentsoft.com/pidp8i/doc/trunk/doc/configure-options.md#lowercase
+[copts-nls]:     https://tangentsoft.com/pidp8i/doc/trunk/doc/configure-options.md#nls
+[copts-sm]:      https://tangentsoft.com/pidp8i/doc/trunk/doc/configure-options.md#serial-mod
+[copts-asm]:     https://tangentsoft.com/pidp8i/doc/trunk/doc/configure-options.md#alt-serial-mod
+[copts-thr]:     https://tangentsoft.com/pidp8i/doc/trunk/doc/configure-options.md#throttle
+[copts-ss]:      https://tangentsoft.com/pidp8i/doc/trunk/doc/configure-options.md#savestate
+[copts-usb]:     https://tangentsoft.com/pidp8i/doc/trunk/doc/configure-options.md#dub
+[copts-cc8]:     https://tangentsoft.com/pidp8i/doc/trunk/doc/configure-options.md#dcc8
+[copts-runtime]: https://tangentsoft.com/pidp8i/doc/trunk/doc/configure-options.md#copts-runtime
+[copts-dis]:     https://tangentsoft.com/pidp8i/doc/trunk/doc/configure-options.md#disable-os8
+[copts-ena]:     https://tangentsoft.com/pidp8i/doc/trunk/doc/configure-options.md#enable-os8
+[copts-min]:     https://tangentsoft.com/pidp8i/doc/trunk/doc/configure-options.md#os8-minimal
 
 
 ## Runtime Configuration <a id="runtime"></a>

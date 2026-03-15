@@ -103,7 +103,7 @@ append alloptions {
     serial-mod           => "use GPIO drive scheme suitable for Oscar Vermeulen's serial mod method"
     throttle:            => "override the throttle values in the boot scripts"
     usb-automount=1      => "do not automatically mount USB drives for SING_STEP + DF"
-    use-ock              => "boot the OS/8 Combined Kit built from source instead of binary v3d."
+    runtime:             => "select the OS/8 runtime disk image: ock (OS/8 Combined Kit, built from source) or v3d (binary distribution)"
 }
 
 options $alloptions
@@ -118,6 +118,11 @@ if {$btc eq ""} {set btc "tc08"}
 # Default boot-tape-version is v3d
 set btv [opt-val boot-tape-version]
 if {$btv eq ""} {set btv "v3d"}
+
+# Default runtime is either v3d or ock
+# Too bad the default syntax isn't working.
+set rtv [opt-val runtime]
+if {$rtv eq ""} {set rtv "ock"}
 
 define USB_AUTOMOUNT [opt-bool usb-automount]
 
@@ -232,11 +237,14 @@ define OS8_TOOLTIME "v3d-patched.rk05"
 # It also contains all configured third party components.
 # This boot disk is a choice between v3d, and ock.
 # The ock image is built from source using OS8_BASELINE and OS8_TOOLTIME.
-if {[opt-bool use-ock]} {
+if {$rtv eq "ock"} {
     define OS8_RUNTIME "ock.rk05"
-} else {
+} elseif {$rtv eq "v3d"} {
     define OS8_RUNTIME "v3d.rk05"
+} else {
+    user-error "Legal values for --runtime are {ock,v3d}."
 }
+msg-result "OS/8 runtime disk image set to '[get-define OS8_RUNTIME]'."
 
 # Compose our boot tape image name from boot-tape-config and boot-tape-version
 # Pull defaults from $btc for boot-tape-config, and $btv for boot-tape-version.
