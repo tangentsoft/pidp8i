@@ -131,6 +131,8 @@ static struct switch_state gss[NROWS][NCOLS];
 static int gss_initted = 0;
 static const ms_time_t debounce_ms = 50;    // time switch state must remain stable
 
+// Auto-detection of DEP switch orientation
+static int dep_inverted = 0;  // Set to 1 if DEP rests low (active-high mounting)
 
 // Flow-control switch states which are owned by -- that is, primarily
 // modified by -- the PDP8/pidp8i module, but we can't define these
@@ -346,6 +348,12 @@ static void report_ss(int row, int col, int ss,
     pss->last_change = na_ms;
 
     int mask = 1 << col;
+
+    // If DEP switch is inverted (active-high mounting), flip the bit
+    if (row == 2 && dep_inverted && (mask == SS2_DEP)) {
+        ss = !ss;
+    }
+
     if (ss) switchstatus[row] |=  mask;
     else    switchstatus[row] &= ~mask;
 
@@ -367,6 +375,12 @@ static void debounce_switch(int row, int col, int ss, ms_time_t now_ms)
         // First time thru, so set this switch's module-global and
         // exported state to its defaults now that we know the switch's
         // initial state.
+
+        // Auto-detect DEP orientation: if it reads low at rest, it's inverted
+        if (row == 2 && (1 << col) == SS2_DEP && ss == 0) {
+            dep_inverted = 1;
+        }
+        
         report_ss(row, col, ss, pss);
     }
     else if (ss == pss->stable_state) {
