@@ -6,10 +6,8 @@
 
 ### Major Features
 
-* Software support for inverted Deposit front panel switch.
 
 ### Bug Fixes
-
 
 
 ### Pie in the Sky
@@ -27,6 +25,8 @@ This release rolls up over four years of development since 2021-02-14.
 
 ### Simulator Core
 
+* Support for inverted Deposit front panel switch. You can install
+the Deposit switch upside-down and it will work just fine.
 * Updated SIMH to the Open SIMH epoch (post-2022) with numerous
 bug fixes and device improvements.
 * Added cycle-accurate timing support.
