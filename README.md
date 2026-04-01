@@ -197,10 +197,11 @@ out and back in to get the installation’s “bin” directory into your
 
 ## Using the Software <a id="using"></a>
 
-For the most part, this software distribution works like the [old stable
-2015.12.15 distribution][osd]. Its [documentation][oprj] therefore
-describes this software too, though there are [significant
-differences][mdif].
+For the most part, this software distribution works as described 
+at the [How to use the PiDP-8/I][oght] documentation at the 
+[Obsolesence Guaranteed PiDP-8/i kit][ogk] site.
+There are a few [significant differences][mdif], particularly
+in how to set up initial software boot-up.
 
 Quick start:
 
@@ -591,12 +592,11 @@ the terms of [the SIMH license][sl].
 
 [osimg]: https://tangentsoft.com/pidp8i/doc/trunk/doc/OS-images.md
 [cprj]:   https://tangentsoft.com/pidp8i/
-[sm1]:    https://obsolescence.wixsite.com/obsolescence/pidp-8-details#i7g9qvpr
 [sm2]:    https://groups.google.com/d/msg/pidp-8/-leCRMKqI1Q/Dy5RiELIFAAJ
-[osd]:    http://obsolescence.wixsite.com/obsolescence/pidp-8-details
+[oght]:   https://obsolescence.dev/pidp-8-how-to-use.html
+[ogk]:    https://obsolescence.dev/pdp8.html
 [dt2]:    https://github.com/VentureKing/Deeper-Thought-2
 [sdoc]:   https://tangentsoft.com/pidp8i/uv/doc/simh/main.pdf
-[oprj]:   http://obsolescence.wixsite.com/obsolescence/pidp-8
 [pitest]: https://tangentsoft.com/pidp8i/doc/trunk/doc/pidp8i-test.md
 [thro]:   https://tangentsoft.com/pidp8i/doc/trunk/README-throttle.md
 [mdif]:   https://tangentsoft.com/pidp8i/wiki?name=Major+Differences

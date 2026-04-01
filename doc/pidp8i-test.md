@@ -107,6 +107,6 @@ This document is licensed under the same terms as the associated
 
 
 [devhome]: https://tangentsoft.com/pidp8i/
-[project]: http://obsolescence.wix.com/obsolescence#!pidp-8
+[project]: https://obsolescence.dev/pdp8.html
 [dt2]:     https://github.com/VentureKing/Deeper-Thought-2
 [program]: https://tangentsoft.com/pidp8i/doc/trunk/src/test.c
