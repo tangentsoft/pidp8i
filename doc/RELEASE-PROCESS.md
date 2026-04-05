@@ -78,6 +78,18 @@ to the `release` branch, since this document describes prior releases.
 [cl]: https://tangentsoft.com/pidp8i/doc/trunk/ChangeLog.md
 
 
+## One-Time Setup: Release Branch Checkout
+
+Before running `make release` for the first time, you must create a
+sibling checkout of the `release` branch next to your `trunk` directory.
+From the parent directory of `trunk`. Following other conventions for
+checkout, the commands to do this would be:
+
+    $ mkdir release
+    $ cd release
+    $ fossil open ~/museum/pidp8i.fossil
+    $ fossil up release
+    
 ## Update the Release Branch
 
 Run `make release` to check the `ChangeLog.md` file changes in, merge
