@@ -179,10 +179,6 @@ to work with the latest Pi 5 down to the Pi Zero 2 W.
         $ cd ~/rpi-image-gen
         $ sudo ./install_deps.sh
 
-*   The `pidp8i-image-gen` sub-tree synced to ~/pidp8i-image-gen on the Pi 5:
-
-        $ rsync -av --delete ~/trunk/pidp8i-image-gen/ pi5:pidp8i-image-gen/
-
 ### Build the Image
 
 On the Pi 5:
@@ -196,6 +192,13 @@ To build for a different target device than the build host:
 
     $ sudo ./rpi-image-gen build -S ~/pidp8i-image-gen -c pidp8i-trixie.yaml \
         -- IGconf_device_layer=rpizero2w
+
+If you are working somewhere other than the Pi and need to send changes
+to that `-S` target directory up to your Pi to try the actual build, you
+can say:
+
+        $ cd ~/path/to/local/working/parent
+        $ rsync -av --delete pidp8i-image-gen pi5:
 
 ### Test the Image
 
