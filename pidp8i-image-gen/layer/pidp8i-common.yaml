@@ -61,7 +61,7 @@ mmdebstrap:
         set -e
         fossil clone -u https://tangentsoft.com/pidp8i museum/pidp8i.fossil
         cd pidp8i
-        fossil open ~/museum/pidp8i.fossil trunk
+        fossil open ~/museum/pidp8i.fossil release
         fossil set autosync pullonly
         ./configure
         tools/mmake
