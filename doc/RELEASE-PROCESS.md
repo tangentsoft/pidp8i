@@ -78,6 +78,32 @@ to the `release` branch, since this document describes prior releases.
 [cl]: https://tangentsoft.com/pidp8i/doc/trunk/ChangeLog.md
 
 
+## One-Time Setup: Release Branch Checkout
+
+Before running `make release` for the first time, you must create a
+sibling checkout of the `release` branch next to your `trunk` directory.
+Following the checkout conventions in [CONTRIBUTING.md][ctrb], 
+the commands to do this, run from the parent directory of `trunk`,
+are:
+
+    $ mkdir release
+    $ cd release
+    $ fossil open ~/museum/pidp8i.fossil
+    $ ./configure
+    $ fossil up release
+
+(If your development build uses a non-standard configuration you will need
+to add the options to the above `./configure` command.)
+
+`./configure` is run before `fossil up release` because the release
+branch may contain source files incompatible with the current tool
+chain, preventing a successful configure. The resulting `Makefile`
+should be sufficient to bootstrap the self-regenerating build system
+when `make release` runs.
+
+[ctrb]: https://tangentsoft.com/pidp8i/doc/trunk/CONTRIBUTING.md
+
+
 ## Update the Release Branch
 
 Run `make release` to check the `ChangeLog.md` file changes in, merge
@@ -86,6 +112,12 @@ that merge checkin.
 
 It runs entirely automatically unless an error occurs, in which case it
 stops immediately, so check its output for errors before continuing.
+
+If `make release` fails partway through, run `make clean` in the
+`release` directory before retrying. If the failure occurred during
+the merge step in `mkrel`, also run `fossil undo` in the `release`
+directory to roll back the incomplete merge. Then retry `make release`
+from the `trunk` directory.
 
 
 ## Update the Home Page Links

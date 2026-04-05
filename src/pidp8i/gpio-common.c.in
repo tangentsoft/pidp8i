@@ -2,6 +2,7 @@
  * gpio-common.c: functions common to both gpio.c and gpio-nls.c
  *
  * Copyright © 2015 Oscar Vermeulen, © 2016-2018 by Warren Young
+ *           © 2021 Steve Tockey
  *
  * Permission is hereby granted, free of charge, to any person obtaining a
  * copy of this software and associated documentation files (the "Software"),
@@ -51,6 +52,8 @@
 #ifdef HAVE_TIME_H
 #   include <time.h>
 #endif
+#include <unistd.h>
+#include <gpiolib.h>
 
 #define BLOCK_SIZE (4*1024)
 
@@ -69,14 +72,6 @@ uint8_t pidp8i_gpio_present;
 // the LED values when swapping displays internally.  The external
 // program doesn't need to know anything about struct display.
 int pidp8i_simple_gpio_mode = 0;
-
-// GPIO peripheral info, initted in start_pidp8i_gpio_thread()
-struct bcm2835_peripheral gpio;
-#define pgpio (&gpio)
-#ifdef PCB_SERIAL_MOD_JLW
-struct bcm2835_peripheral gpio2;
-#endif
-
 
 // A constant meaning "indeterminate milliseconds", used for error
 // returns from ms_time() and for the case where the switch is in the
@@ -109,10 +104,10 @@ uint16_t switchstatus[NROWS];
 // zeroes it and swaps it for the current "update-to" copy, giving the
 // CPU thread a blank slate, and giving the GPIO thread a stable set of
 // LED "on" time values to work with.
-display display_bufs[2];
+display display_bufs[3];
 display* pdis_update = display_bufs + 0;    // exported to SIMH CPU thread
 display* pdis_paint  = display_bufs + 1;    // exported to gpio-*.c
-
+display* pdis_copy   = display_bufs + 2;    // used by swap_displays only
 
 // GPIO thread control variables manipulated by start/stop_*() below
 static pthread_t gpio_thread_info;
@@ -136,13 +131,15 @@ static struct switch_state gss[NROWS][NCOLS];
 static int gss_initted = 0;
 static const ms_time_t debounce_ms = 50;    // time switch state must remain stable
 
+// Auto-detection of DEP switch orientation
+static int dep_inverted = 0;  // Set to 1 if DEP rests low (active-high mounting)
 
 // Flow-control switch states which are owned by -- that is, primarily
 // modified by -- the PDP8/pidp8i module, but we can't define these
 // there because we refer to them below, and not all programs that link
 // to us link to that module as well.  For such programs, it's fine if
-// these two flags stay 0.
-int swStop = 0, swSingInst = 0;
+// these flags stay 0.
+int cpuRun = 0, swSingInst = 0, swSingStep = 0;
 
 // Flag to override ILS mode, forcing fallback to NLS mode.  Set when
 // the PDP-8 instruction decoding loop detects that we're using the
@@ -151,6 +148,11 @@ int swStop = 0, swSingInst = 0;
 // in gpio-ils.c because we don't want to make code that sets this
 // conditional based on whether ILS is in fact actually enabled.
 int suppressILS = 0;
+
+// Flags to force either ILS or NLS mode, set via the executable name
+// suppressILS will override forceILS
+int forceILS = 0,  forceNLS = 0;
+
 
 // Flag set when sim_instr() exits due to some SIMH event like Ctrl-E,
 // which lets us resume from our imposed "pause" display state.
@@ -163,95 +165,73 @@ typedef sig_t sighandler_t;
 #endif
 static sighandler_t scp_term_handler = 0;
 
-
 //// MEMORY MAPPED GPIO FUNCTIONS //////////////////////////////////////
 
 //// map_peripheral ////////////////////////////////////////////////////
 // Exposes the physical address defined in the passed structure
 
-static int map_peripheral(struct bcm2835_peripheral *p, int exclusive)
+static int map_peripheral(int exclusive)
 {
-    // Name of GPIO memory-mapped device
-    static const char* gpio_mem_dev = "/dev/gpiomem";
+int must_map=exclusive;	//!!!!!!!!!!!!!!!!!!!!!!!!!!!! VERY WRONG THIS
+	// init GPIO stuff ----------
+        int num_gpios;
+	int ret;
 
-    if (access(gpio_mem_dev, F_OK) < 0) {
-        // That dev node isn't even present, so it's probably not a Pi
-        return -1;
+	ret = gpiolib_init();
+
+	if (ret < 0)
+	{
+		printf("Failed to initialise gpiolib - %d\n", ret);
+    		if (must_map) return EFAULT;
+	}
+
+	num_gpios = ret;
+	if (!num_gpios)
+	{
+		printf("No GPIO chips found\n");
+    		if (must_map) return EFAULT;
+	}
+
+	// -----
+	int i;
+	uint32_t gpiomask[(MAX_GPIO_PINS + 31)/32] = { 0 };
+#define ARRAY_SIZE(_a) (sizeof(_a)/sizeof(_a[0]))
+	for (i = ARRAY_SIZE(gpiomask) - 1; i >= 0; i--)
+	{
+		if (gpiomask[i])
+			break;
+	}
+	if (i < 0)
+		memset(gpiomask, 0xff, sizeof(gpiomask));
+
+	ret = gpiolib_mmap();
+	if (ret)
+	{
+		if (ret == EACCES && geteuid())
+			printf("\n\nWARNING: Must be root to drive PiDP-8 front panel!\n\n\n");
+		else
+			printf("Failed to mmap gpiolib - %s\n", strerror(ret));
+    		if (must_map) return EFAULT;
+	}
+
+    // Set ledrow GPIO pins to output
+    for (size_t i = 0; i < NLEDROWS; i++) {       // Define rows as input
+	gpio_set_fsel(ledrows[i], GPIO_FSEL_OUTPUT);
+	gpio_set_drive(ledrows[i], DRIVE_LOW);
     }
-
-    // Open the GPIO device
-    if ((p->mem_fd = open(gpio_mem_dev, O_RDWR|O_SYNC)) < 0) {
-#ifdef DEBUG
-        printf("Failed to open %s: %s\n", gpio_mem_dev, strerror(errno));
-        puts("Disabling PiDP-8/I front panel functionality.");
-#endif
-        return -1;
+    // Set row GPIO pins to pull-up state
+    for (size_t i = 0; i < NROWS; i++) {       // Define rows as input
+	gpio_set_fsel(rows[i], GPIO_FSEL_INPUT);
+	gpio_set_pull(rows[i], PULL_UP);
     }
-
-    // Attempt to lock it.  If we can't, another program has it locked,
-    // so we shouldn't keep running; it'll just end in tears.
-    if (exclusive && (flock(p->mem_fd, LOCK_EX | LOCK_NB) < 0)) {
-        if (errno == EWOULDBLOCK) {
-            printf("Failed to lock %s.  Only one PiDP-8/I\n", gpio_mem_dev);
-            puts("program can be running at a given time.");
-        }
-        else {
-            printf("Failed to lock %s: %s\n", gpio_mem_dev, strerror(errno));
-            puts("Only one PiDP-8/I program can be running at a given time.");
-        }
-        return -1;
+    // Set col GPIO pins to pull-up state
+    for (size_t i = 0; i < NCOLS; i++) {       // Define columns as input
+	gpio_set_fsel(cols[i], GPIO_FSEL_INPUT);
+	gpio_set_pull(cols[i], PULL_UP);
     }
-
-    // Map the GPIO peripheral into our address space
-    if ((p->map = mmap(
-            NULL, BLOCK_SIZE, PROT_READ|PROT_WRITE, MAP_SHARED,
-            p->mem_fd,
-            p->addr_p)) == MAP_FAILED) {
-        perror("mmap");
-        return -1;
-    }
-
-    // Success!
-    p->addr = (volatile unsigned int *)p->map;
     pidp8i_gpio_present = 1;
     return 0;
 }
-
-
-//// unmap_peripheral //////////////////////////////////////////////////
-// Unwind the map_peripheral() steps in reverse order
-
-void unmap_peripheral(struct bcm2835_peripheral *p)
-{
-    if (pidp8i_gpio_present) {
-        if (p->mem_fd > 0) {
-            if (p->map) munmap(p->map, BLOCK_SIZE);
-            flock(p->mem_fd, LOCK_UN);
-            close(p->mem_fd);
-        }
-        pidp8i_gpio_present = 0;
-    }
-}
-
-
-//// bcm_host_get_peripheral_address ///////////////////////////////////
-// Find Pi's GPIO base address
-
-static unsigned bcm_host_get_peripheral_address(void)
-{
-    unsigned address = ~0;
-    FILE *fp = fopen("/proc/device-tree/soc/ranges", "rb");
-    if (fp)
-    {   unsigned char buf[4];
-        fseek(fp, 4, SEEK_SET);
-        if (fread(buf, 1, sizeof buf, fp) == sizeof buf)
-            address = buf[0] << 24 | buf[1] << 16 | buf[2] << 8 | buf[3] << 0;
-        fclose(fp);
-    }
-
-    return address == ~0 ? 0x20000000 : address;
-}
-
 
 //// DOUBLE BUFFERED DISPLAY MANIPULATION FUNCTIONS ////////////////////
 
@@ -268,7 +248,6 @@ static unsigned bcm_host_get_peripheral_address(void)
 
 void swap_displays ()
 {
-    if (!swStop && !swSingInst) {
         if (pidp8i_simple_gpio_mode) {
             // We're linked to a program that wants to use the old
             // ledstatus[] interface for updating the display, so copy
@@ -278,7 +257,7 @@ void swap_displays ()
             static const int levels = 32;
             memcpy (pdis_paint->curr, ledstatus, 
                     sizeof (pdis_paint->curr));
-            pdis_paint->inst_count = levels;
+            pdis_paint->cycle_count = levels;
 
             for (size_t row = 0; row < NLEDROWS; ++row) {
                 size_t *prow = pdis_paint->on[row];
@@ -289,7 +268,9 @@ void swap_displays ()
             }
         }
         else {
-            // Clear old paint-from display
+            // Clear old paint-from display, but make a copy 
+            // first (see below)
+            memcpy (pdis_copy,pdis_paint, sizeof(display));
             memset (pdis_paint, 0, sizeof(display));
 
             // Send old paint-from display to CPU as new update-to
@@ -298,10 +279,17 @@ void swap_displays ()
             pdis_paint = pdis_update == display_bufs + 0 ?
                     SWAP(1) :
                     SWAP(0);
+
+            if (pdis_paint->cycle_count == 0) { 
+                // special case: there has been no update since last swapping
+                // which means the the old update and new paint buffer 
+                // is all zeros. In this case we bring in current LED values from the 
+                // copy we saved before switching. The ILS code will 
+                // treat this accordingly
+                memcpy(pdis_paint->curr,pdis_copy->curr,sizeof(pdis_copy->curr));
+           }
         }
-    }
-    // else, leave current LED values as-is so we don't go to a black
-    // screen while in STOP mode, either from front panel or HLT
+
 }
 
 
@@ -313,6 +301,7 @@ void swap_displays ()
 void sleep_ns(ns_time_t ns)
 {
     struct timespec ts = { 0, ns };
+
 #if defined(HAVE_CLOCK_NANOSLEEP)
     clock_nanosleep(CLOCK_REALTIME, 0, &ts, NULL);
 #elif defined(HAVE_NANOSLEEP)
@@ -322,6 +311,7 @@ void sleep_ns(ns_time_t ns)
 #else
 #   error Cannot build GPIO controller without high-res "sleep" function!
 #endif
+
 }
 
 
@@ -358,6 +348,12 @@ static void report_ss(int row, int col, int ss,
     pss->last_change = na_ms;
 
     int mask = 1 << col;
+
+    // If DEP switch is inverted (active-high mounting), flip the bit
+    if (row == 2 && dep_inverted && (mask == SS2_DEP)) {
+        ss = !ss;
+    }
+
     if (ss) switchstatus[row] |=  mask;
     else    switchstatus[row] &= ~mask;
 
@@ -379,6 +375,12 @@ static void debounce_switch(int row, int col, int ss, ms_time_t now_ms)
         // First time thru, so set this switch's module-global and
         // exported state to its defaults now that we know the switch's
         // initial state.
+
+        // Auto-detect DEP orientation: if it reads low at rest, it's inverted
+        if (row == 2 && (1 << col) == SS2_DEP && ss == 0) {
+            dep_inverted = 1;
+        }
+        
         report_ss(row, col, ss, pss);
     }
     else if (ss == pss->stable_state) {
@@ -418,25 +420,26 @@ void read_switches (ns_time_t delay)
     // this pulls all switch GPIO pins high that aren't shorted to the
     // row line by the switch.
     for (size_t i = 0; i < NCOLS; ++i) {
-        INP_GPIO(cols[i]);
+	gpio_set_dir(cols[i], DIR_INPUT);
     }
 
     // Read the switch rows
     for (size_t i = 0; i < NROWS; ++i) {
         // Put 0V out on the switch row so that closed switches will
         // drag its column line down; give it time to settle.
-        OUT_GPIO(rows[i]);
-        GPIO_CLR = 1 << rows[i];
+	gpio_set_dir(rows[i], DIR_OUTPUT);
+	gpio_set_drive(rows[i], DRIVE_LOW);
         sleep_ns (delay);
 
         // Read all the switches in this row
         for (size_t j = 0; j < NCOLS; ++j) {
-            int ss = GPIO_READ(cols[j]);
-            debounce_switch(i, j, !!ss, now_ms);
+	    int ss = gpio_get_level(cols[j]);
+
+	    debounce_switch(i, j, !!ss, now_ms);
         }
 
         // Stop sinking current from this row of switches
-        INP_GPIO(rows[i]);
+	gpio_set_dir(rows[i], DIR_INPUT);
     }
 
     fflush(stdout);
@@ -452,62 +455,7 @@ void read_switches (ns_time_t delay)
 
 static const char* pi_type()
 {
-    static char ac[60] = { '\0' };
-    static const char* prefix = "Raspberry Pi ";
-
-    FILE* fp = fopen("/proc/device-tree/model", "r");
-    if (fp &&
-            fgets(ac, sizeof(ac), fp) &&
-            (strlen(ac) > 20) &&
-            (strstr(ac, prefix) == ac)) {
-        const char* kind = ac + strlen(prefix);
-        int series = 1;
-        if (kind[0] == 'M') {
-            // It's one of the "plus" models.
-            const char* pm = kind + strlen("Model ");
-            char model = *pm;
-            model = (isalpha(model) && isupper(model)) ?
-                    tolower(model) : 'x';
-            snprintf(ac, sizeof(ac), "pi%d%c", series, model);
-        }
-        else if (kind[0] == 'C') {
-            // It's one of the compute modules.  We don't actually
-            // support these, but we need to report them in case
-            // someone tries it.
-            const char* ps = kind + strlen("Compute Module");
-            char series = *ps;
-            if (series) {
-                // It's should be one of the later Compute Module series.
-                series = isdigit(ps[1]) ? ps[1] : 'x';
-                snprintf(ac, sizeof(ac), "picm%c", series);
-            }
-            else {
-                // We're at the end of the string, so it's the original
-                // Compute Module.
-                return "picm1";
-            }
-        }
-        else if (kind[0] == 'Z') {
-            // It's a Pi Zero
-            return "pi0";
-        }
-        else if ((series = atoi(kind)) > 1) {
-            // Pi 2 and newer have a number after the "Pi"
-            char* pm = strstr(kind, " Model ");
-            snprintf(ac, sizeof(ac), "pi%d%c", series,
-                    pm ? tolower(pm[7]) : 'x');
-        }
-        else {
-            // Not a model string we can parse, but it's some kind of
-            // RPi.  Two 'x's stand for unknown series and model.
-            return "pixx";
-        }
-    }
-    else {
-        return "cake";      // not pi
-    }
-
-    return ac;
+	return "pinctrl I/O";
 }
 
 
@@ -529,33 +477,41 @@ void update_led_states (const us_time_t delay)
     }
 #endif
     
+#if 0
+// This appears to be no longer necessary in the cycle-realistic version
     // Override Execute and Run LEDs if the CPU is currently stopped,
     // since we only get set_pidp8i_leds calls while the CPU's running.
-    if (swStop || swSingInst) {
+    if (cpuRun == 0) {
         pdis_paint->curr[5] &= ~(1 << 2);
         pdis_paint->curr[6] &= ~(1 << 7);
     }
+#endif
 
     for (size_t row = 0; row < NLEDROWS; ++row) {
         for (size_t col = 0; col < NCOLS; ++col) {
+            gpio_set_fsel(cols[col], GPIO_FSEL_INPUT);
             if ((pcurr[row] & (1 << col)) == 0) {
-                GPIO_SET = 1 << cols[col];
+                //GPIO_SET = 1 << cols[col];
+		gpio_set_drive(cols[col], DRIVE_HIGH);
             }
             else {
-                GPIO_CLR = 1 << cols[col];
+                //GPIO_CLR = 1 << cols[col];
+		gpio_set_drive(cols[col], DRIVE_LOW);
             }
+            gpio_set_fsel(cols[col], GPIO_FSEL_OUTPUT);
         }
 
         // Toggle this LED row on
-        INP_GPIO (ledrows[row]);
-        GPIO_SET = 1 << ledrows[row];
-        OUT_GPIO (ledrows[row]);
+        gpio_set_fsel(ledrows[row], GPIO_FSEL_INPUT);
+        gpio_set_drive(ledrows[row], DRIVE_HIGH);
+        gpio_set_fsel(ledrows[row], GPIO_FSEL_OUTPUT);
 
         sleep_us (delay);
 
         // Toggle this LED row off
-        GPIO_CLR = 1 << ledrows[row]; // superstition
-        INP_GPIO (ledrows[row]);
+        gpio_set_fsel(ledrows[row], GPIO_FSEL_INPUT);
+        gpio_set_drive(ledrows[row], DRIVE_LOW);
+        gpio_set_fsel(ledrows[row], GPIO_FSEL_OUTPUT);
 
         // Small delay to reduce UDN2981 ghosting
         sleep_us (10);
@@ -570,21 +526,20 @@ void update_led_states (const us_time_t delay)
 void turn_on_pidp8i_leds ()
 {
     for (size_t row = 0; row < NLEDROWS; ++row) {
-        INP_GPIO (ledrows[row]);
-        GPIO_CLR = 1 << ledrows[row];
+	gpio_set_drive(ledrows[row], DRIVE_LOW);
     }
     for (size_t col = 0; col < NCOLS; ++col) {
-        INP_GPIO (cols[col]);
+	gpio_set_fsel(cols[col], GPIO_FSEL_OUTPUT);
     }
 }
 
 void turn_off_pidp8i_leds ()
 {
-    for (size_t col = 0; col < NCOLS; ++col) {
-        OUT_GPIO (cols[col]);
-    }
     for (size_t row = 0; row < NLEDROWS; ++row) {
-        INP_GPIO (ledrows[row]);
+	gpio_set_drive(ledrows[row], DRIVE_LOW);
+    }
+    for (size_t col = 0; col < NCOLS; ++col) {
+	gpio_set_dir(cols[col], DIR_INPUT);
     }
 }
 
@@ -596,49 +551,12 @@ void turn_off_pidp8i_leds ()
 
 void init_pidp8i_gpio (void)
 {
+
     // Set GPIO pins to their starting state
     turn_on_pidp8i_leds ();
     for (size_t i = 0; i < NROWS; i++) {       // Define rows as input
-        INP_GPIO (rows[i]);
+	gpio_set_dir(rows[i], DIR_INPUT);
     }
-
-    // BCM2835 ARM Peripherals PDF p 101 & elinux.org/RPi_Low-level_peripherals#Internal_Pull-Ups_.26_Pull-Downs
-    GPIO_PULL = 2;  // pull-up
-    usleep(1);  // must wait 150 cycles
-#if defined(PCB_SERIAL_MOD_OV) || defined(PCB_SERIAL_MOD_JLW)
-    // The Oscar Vermeulen and James L-W serial mods rearrange the PiDP-8/I
-    // GPIO matrix to use Pi GPIO pins 2..13, freeing up the hardware
-    // serial port on GPIO pins 14 & 15.
-    GPIO_PULLCLK0 = 0x03ffc;
-#else
-    // The standard PiDP-8/I board drive scheme uses Pi GPIO pins 4..15.
-    GPIO_PULLCLK0 = 0x0fff0;
-#endif
-    usleep(1);
-    GPIO_PULL = 0; // reset GPPUD register
-    usleep(1);
-    GPIO_PULLCLK0 = 0; // remove clock
-    usleep(1); // probably unnecessary
-
-    // BCM2835 ARM Peripherals PDF p 101 & elinux.org/RPi_Low-level_peripherals#Internal_Pull-Ups_.26_Pull-Downs
-    GPIO_PULL = 1;  // pull-down to avoid ghosting (dec2015)
-    usleep(1);  // must wait 150 cycles
-    GPIO_PULLCLK0 = 0x0ff00000; // selects GPIO pins 20..27
-    usleep(1);
-    GPIO_PULL = 0; // reset GPPUD register
-    usleep(1);
-    GPIO_PULLCLK0 = 0; // remove clock
-    usleep(1); // probably unnecessary
-
-    // BCM2835 ARM Peripherals PDF p 101 & elinux.org/RPi_Low-level_peripherals#Internal_Pull-Ups_.26_Pull-Downs
-    GPIO_PULL = 0;  // no pull-up no pull down just float
-    usleep(1);  // must wait 150 cycles
-    GPIO_PULLCLK0 = 0x070000; // selects GPIO pins 16..18
-    usleep(1);
-    GPIO_PULL = 0; // reset GPPUD register
-    usleep(1);
-    GPIO_PULLCLK0 = 0; // remove clock
-    usleep(1); // probably unnecessary
 }
 
 
@@ -656,13 +574,14 @@ static void *gpio_thread (void *terminate)
     // Tell the user about our configuration, succinctly
     const char* pt = pi_type();
     printf(
-        "PiDP-8/I @VERSION@ [%s] [%cls] [%spcb] [%sgpio]"
+           "PiDP-8/I @VERSION@ [%s] [%cls] [%spcb] [%sgpio]"
+
 #ifdef DEBUG
         " [debug]"
 #endif
         "%s",
         pt,
-        ILS_MODE ? 'i' : 'n',
+        forceNLS ? 'n' : 'i',
         pt[0] == 'p' ? 
 #ifdef PCB_SERIAL_MOD_OV
             "sermod" : 
@@ -691,8 +610,10 @@ static void *gpio_thread (void *terminate)
     // Hand off control to the gpio_core () variant linked to this
     // program: either the new incandescent lamp simulator or the old
     // stock version.
-    extern void gpio_core (struct bcm2835_peripheral*, int* terminate);
-    gpio_core (&gpio, (int*)terminate);
+    //extern void gpio_core (struct bcm2835_peripheral*, int* terminate);
+    //gpio_core (&gpio, (int*)terminate);
+    extern void gpio_core (int* terminate);
+    gpio_core ((int*)terminate);
 
     // gpio_core () leaves all cols, rows, ledrows are set to input, and
     // it's safe to leave them in that state.  No need to de-init GPIO.
@@ -700,33 +621,23 @@ static void *gpio_thread (void *terminate)
     return 0;
 }
 
-
 //// map_gpio_for_pidp8i ///////////////////////////////////////////////
 // Wrapper around map_peripheral() taking care of some higher level
 // details.  This is the interface we expose to outsiders.
 
 int map_gpio_for_pidp8i (int must_map)
 {
-    // Find GPIO address (it varies by Pi model)
-    unsigned int gpio_base_addr = bcm_host_get_peripheral_address();
-    gpio.addr_p = gpio_base_addr + 0x200000;
-
-    // Attempt to map the GPIO peripheral for our exclusive use.  Some
-    // callers care if this fails, and some don't.
-    map_peripheral (&gpio, 1);
-    if (must_map && !pidp8i_gpio_present) return EFAULT;
+    int retval = map_peripheral (1);
+    if (retval !=0) return retval;
 
 #ifdef PCB_SERIAL_MOD_JLW
-    // James L-W's alternative serial mods were declared to be done here
-    // at configure time, so disable the hysteresis on the GPIO inputs.
-    gpio2.addr_p = gpio_base_addr + 0x100000;
-    map_peripheral (&gpio2, 0);  // assume success since prior mapping worked
-    gpio2.addr[0x0B] = (gpio2.addr[0x0B] & 0xF7) | (0x5A << 24);
+    // this does Jams L-W's mod through pinctrl:
+		gpio_set_fsel(2, GPIO_FSEL_GPIO);
+		gpio_set_fsel(3, GPIO_FSEL_GPIO);
 #endif
-
+	
     return 0;
 }
-
 
 //// pidp8i_term_handler ///////////////////////////////////////////////
 // Handle SIGTERM by shutting down our GPIO thread, then pass it on to
@@ -753,11 +664,11 @@ pidp8i_term_handler (int sig)
 // export gpio_thread() directly so this module's users don't have to
 // know anything about pthreads and such.
 
-int start_pidp8i_gpio_thread (const char* must_map)
+int start_pidp8i_gpio_thread (const int must_map)
 {
     char errs[100];
     
-    if (map_gpio_for_pidp8i (must_map != 0) != 0) {
+    if (map_gpio_for_pidp8i (must_map) != 0) {
         return EFAULT;
     }
 
@@ -825,9 +736,10 @@ void stop_pidp8i_gpio_thread ()
         // time, but the flag will be cleared, so we shouldn't complain.
         printf("\r\nError joining multiplex thread\r\n");
     }
-    unmap_peripheral (&gpio);
+    //unmap_peripheral (&gpio);	// not necessary for pinctrl
 #ifdef PCB_SERIAL_MOD_JLW
-    unmap_peripheral (&gpio2);
+    gpio_set_fsel(2, GPIO_FSEL_FUNC0);	// revert back to I2C function
+    gpio_set_fsel(3, GPIO_FSEL_FUNC0);	// revert back to I2C function
 #endif
     pthread_mutex_destroy (&gpio_start_mutex);
 }
