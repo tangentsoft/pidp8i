@@ -197,8 +197,8 @@ If you are working somewhere other than the Pi and need to send changes
 to that `-S` target directory up to your Pi to try the actual build, you
 can say:
 
-        $ cd ~/path/to/local/working/parent
-        $ rsync -av --delete pidp8i-image-gen pi5:
+    $ cd ~/path/to/local/working/parent
+    $ rsync -av --delete pidp8i-image-gen pi5:
 
 ### Test the Image
 
