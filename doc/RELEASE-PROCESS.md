@@ -119,6 +119,29 @@ the merge step in `mkrel`, also run `fossil undo` in the `release`
 directory to roll back the incomplete merge. Then retry `make release`
 from the `trunk` directory.
 
+If the situation is more badly corrupted — for example after multiple
+failed attempts have left false merge records in the release branch —
+find the last legitimate release branch commit using:
+
+    $ cd ../release
+    $ fossil timeline -b release -n 20
+
+Then force a fresh merge from that point using the `--baseline` flag,
+which overrides Fossil's normal ancestor detection:
+
+    $ fossil merge --baseline HASH trunk   # HASH from timeline output above
+    $ fossil changes --conflict
+
+If there are no conflicts, commit the merge manually:
+
+    $ fossil ci -m "Manual merge of trunk into release to clean up failed mkrel attempt"
+
+Note that during `fossil ci` you may see a warning about binary files.
+Type `a` to commit all. Also note that you must be at the branch tip
+before committing — if you see "Would fork", run `fossil up` to the
+current tip first.
+
+Then retry `make release` from the `trunk` directory.
 
 ## Update the Home Page Links
 
