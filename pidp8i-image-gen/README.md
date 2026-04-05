@@ -117,9 +117,11 @@ fossil patch push pi5:src/pidp8i/release
 On the software deployment host:
 
 ```bash
-cd ~/src/tangentsoft.com/trunk
 r=$(date +%F)
-scp pi5:rpi-image-gen/work/deploy-${r}/pidp8i-trixie-${r}.tar.zst dl/
+s=pidp8i-trixie.img.zst
+d=$(echo $i | sed -e s/-/-${r}-/ -e s/zst/xz/)
+cd ~/src/tangentsoft.com/trunk
+ssh pi5 "cat rpi-image-gen/work/deploy-${r}/${s}" | zstd -d | xz -9 > dl/${d}
 make synch
 ```
 
