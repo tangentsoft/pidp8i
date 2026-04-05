@@ -82,6 +82,8 @@ boot, removing a manual step. (Note that `bosi` is now legacy.)
 * Problem with rebuilding ock fixed. Root cause: Missing -z
 support in os8-cp. Implemented for command line arguments.
 Future work would be needed to add it for the action plan file.
+* Update to tools/mkrel to stop using "f" alias for fossil.
+bash doesn't obey aliases in non-interactive mode.
 
 ### Developer Tooling
 * Python code updated to enforce strict type checking.
