@@ -5,6 +5,34 @@ some rules and hints to keep in mind while you work.
 
 [home]: https://tangentsoft.com/pidp8i/
 
+## Table of Contents
+
+- [Getting Started with Fossil](#gs-fossil)
+- [Fossil Anonymous Access](#fossil-anon)
+  - [One-Step Clone-and-Open](#one-step-open)
+  - [Open from URI](#open-uri)
+  - [Separate Clone and Open](#sep-clone-open)
+- [Fossil Developer Access](#login)
+- [Getting Developer Access](#gda)
+- [Working with Existing Tags and Branches](#tags)
+- [Creating Branches](#branching)
+- [Special Branches](#special)
+- [Developer Discussion Forum](#forum)
+- [Debug Builds](#debug)
+- [Manipulating the Build System Source Files](#build-system)
+- [Directory Structure](#dirs)
+- [Submitting Patches](#patches)
+  - Bundles Instead of Patches
+  - Contribution Licensing
+  - [Can I Use GitHub Instead?](#ghm)
+- [The PiDP-8/I Software Project Code Style Rules](#code-style)
+  - [C Source Code](#c-style)
+  - [Python Source Code](#python-style)
+    - [Adding a new Python file](#python-add-file)
+  - [Plain Text Files](#text-style)
+- [Ticket Workflow](#tickets)
+- [License](#license)
+
 
 ## <a id="gs-fossil"></a> Getting Started with Fossil
 
@@ -12,17 +40,32 @@ The PiDP-8/I software project is hosted using the Fossil
 [distributed version control system][dvcs], which provides most of the
 features of GitHub without [the complexities of Git][fvg].
 
-Those new to Fossil should at least read its [Quick Start Guide][fqsg].
-If you want to go deeper, [the Schimpf book][fbook] is somewhat
-outdated, but it is still the best single coherent tutorial on Fossil.
-Those coming from Git will benefit from the approach taken by the
-“[Git to Fossil Translation Guide][gitusr].”
+I recommend one of three paths to learning Fossil:
 
-[The official Fossil docs][fdoc] are much more up to date, but they take
-a piecemeal approach to topics, rather than the linear tutorial approach
-of a book, so it is not my first recommendation for learning Fossil.
-Those docs are better for polishing your skills and for reference after
-you know Fossil reasonably well.
+*   Those coming from command line Git will benefit from the brief
+    command-based approach taken by the [Git to Fossil Translation
+    Guide][gitusr], since it builds on your existing knowledge.
+
+*   The [Fossil Quick Start][fqsg] takes you briefly through the primary
+    topics.  This is best for people with existing version control
+    knowledge, particularly those who’ve used version control primarily
+    via a GUI or web app of some sort.  This path is also good for those
+    coming from some other command-line version control system.
+
+    Note in particular the [Fossil Glossary][fgloss] linked from the
+    quick start doc: it outlines the key concepts you must internalize
+    to understand how Fossil works at the user level.
+
+*   If you prefer a linear tutorial approach or have little to no
+    experience with modern version control systems, the 3rd edition of
+    “[Fossil Version Control: A User Guide][fbook]” is worth reading.
+    It’s novella length, so you should be able to get through it in a
+    single read between mealtimes, if you don’t stop to experiment.
+
+I do *not* recommend starting with [the Fossil doc index][fdoc] and
+seeking topics out from there; not to begin with, anyway.  That path is
+best once you have some Fossil experience and know what you’re looking
+for.
 
 If you have questions about Fossil, ask on [the Fossil forum][ffor]
 where I, your humble project maintainer, am active. I also work on the
@@ -30,32 +73,29 @@ Fossil docs quite a bit, so if your question really isn’t answered
 somewhere in the above material, I might just solve it by extending the
 Fossil docs.
 
-Fossil is pre-installed on our [binary OS images][bosi] since April
-2017.
-
-When starting from Debian-based OSes released in June 2019 or newer,
-this will work:
+Fossil 2.*x* is pre-installed on our [binary OS images][bosi] since
+April 2017, and it is included in Raspberry Pi OS (né Raspbian) since
+June 2019:
 
     $ sudo apt install fossil
 
-Older Debian-based OSes will give you Fossil 1.*x*, which won’t work with
-our repository, which requires Fossil 2.1 or higher. If you can’t
-upgrade your host OS, you’ll have to [build Fossil from source][bffs].
-
-Fossil is also available for all common desktop platforms. If your OS
-package repository doesn’t include Fossil 2.1 or higher already, one of
-the [precompiled binaries][fbin] may work on your system.
+Fossil is available in many binary package repositories, and there are
+[official precompiled binaries][fbin] for several popular platforms. The
+project repository requires at least Fossil version 2.1, so if you’re
+stuck with a Fossil 1.*x* binary, you will have to [build Fossil from
+source][bffs].
 
 
 [bffs]:   https://fossil-scm.org/home/doc/trunk/www/build.wiki
 [bosi]:   https://tangentsoft.com/pidp8i#bosi
-[fbin]:   https://fossil-scm.org/index.html/uv/download.html
-[fvg]:    https://fossil-scm.org/home/doc/trunk/www/fossil-v-git.wiki
 [dvcs]:   https://en.wikipedia.org/wiki/Distributed_revision_control
-[fbook]:  https://www.fossil-scm.org/schimpf-book/home
+[fbin]:   https://fossil-scm.org/index.html/uv/download.html
+[fbook]:  https://fossil-scm.org/fossil-book/uv/FossilBook.html
 [fdoc]:   https://fossil-scm.org/home/doc/trunk/www/permutedindex.html
 [ffor]:   https://fossil-scm.org/forum/
+[fgloss]: https://fossil-scm.org/home/doc/trunk/www/glossary.md
 [fqsg]:   https://fossil-scm.org/home/doc/trunk/www/quickstart.wiki
+[fvg]:    https://fossil-scm.org/home/doc/trunk/www/fossil-v-git.wiki
 [gitusr]: https://fossil-scm.org/home/doc/trunk/www/gitusers.md
 
 
@@ -91,7 +131,7 @@ If you have Fossil 2.12 or 2.13, the next-easiest method is:
     $ cd ~/src/pidp8i
     $ fossil open https://tangentsoft.com/pidp8i
 
-This opens the repository referenced by that URI into the current
+This clones the repository referenced by that URI into the current
 directory as `pidp8i.fossil`, then opens that repo into that same
 subdirectory.
 
@@ -758,7 +798,7 @@ Fossil, not via GitHub.
 Every code base should have a common code style. Love it or
 hate it, here are PiDP-8/I’s current code style rules:
 
-**C Source Code**
+### <a id="c-style"></a> C Source Code
 
 File types: `*.c`, `*.h`, `*.c.in`
 
@@ -869,7 +909,97 @@ of its source files:
 [indent]: http://linux.die.net/man/1/indent
 
 
-**Plain Text Files**
+### <a id="python-style"></a> Python Source Code
+
+File types: `*.py.in`
+
+*   All Python source files are stored as `.py.in`. These are
+    pre-processed at build time to produce `.py` files. Every
+    `.py.in` file must begin with these two lines:
+
+    ```python
+    #!/usr/bin/env @PYCMD@
+    # -*- coding: utf-8 -*-
+    ```
+
+    The `@PYCMD@` token is substituted at build time with the path to
+    the Python interpreter configured for the project. This ensures
+    portability across systems without hard-coding `python3`.
+
+*   Code style is enforced with [Black][black]. Run it before
+    committing any Python code:
+
+    ```sh
+    black .
+    ```
+
+    Do not make manual tweaks after running Black; its style is
+    considered final. The default Black line length (88
+    characters) applies.
+
+*   Example code blocks in Markdown or other documentation must
+    also reflect Black formatting so that examples match the
+    project’s actual source style.
+
+*   For typing, prefer direct imports from the `typing` module,
+    e.g.:
+
+    ```python
+    from typing import List, Dict
+    ```
+
+    rather than `import typing` followed by `typing.List`.
+
+
+#### <a id="python-add-file"></a> Adding a new Python file
+
+To add a new Python source file to the project:
+
+1. Create a `.py.in` file. All such files **must** begin with:
+
+    ```python
+    #!/usr/bin/env @PYCMD@
+    # -*- coding: utf-8 -*-
+    ```
+
+    These lines ensure the correct interpreter is used and that the
+    source is UTF-8 encoded.
+
+2. Add the new `.py.in` file to `Makefile.in` and `auto.def`. For
+   example:
+
+    ```diff
+     Index: Makefile.in
+     ==================================================================
+     --- Makefile.in
+     +++ Makefile.in
+     @@ ...
+      @srcdir@/lib/os8script.py.in \
+     +@srcdir@/lib/os8util.py.in \
+      @srcdir@/lib/simh.py.in \
+     ```
+
+    ```diff
+     Index: auto.def
+     ==================================================================
+     --- auto.def
+     +++ auto.def
+     @@ ...
+      make-template lib/os8script.py.in
+     +make-template lib/os8util.py.in
+      make-template lib/simh.py.in
+     ```
+
+3. Run `./configure` again so the new templates are recognized.
+
+4. Verify that the generated `.py` file builds and runs correctly.
+
+5. Format your file with [Black][black] before committing.
+
+[black]: https://black.readthedocs.io/en/stable/
+
+
+### <a id="text-style"></a> Plain Text Files
 
 File types: `*.md`, `*.txt`
 
@@ -902,11 +1032,6 @@ called a bug report:
       fill = bisque
       linerad = 15px
 
-      define diamond { \
-        box wid 150% invis
-        line from last.w to last.n to last.e to last.s close rad 0 $1
-      }
-
       oval "SUBMIT TICKET" width 150%
       down
       arrow 50%
@@ -918,19 +1043,19 @@ DC:   box "Developer comments" fit
       arrow same
 FR:   box "Filer responds" fit
       arrow 100%
-REJ:  diamond("Reject?")
+REJ:  diamond "Reject?"
       right
       arrow 100% "Yes" above
       box "Mark ticket" "\"Rejected\" &" "\"Resolved\"" fit with .w at previous.e
       arrow right 50%
 REJF: file "Rejected" "ticket" fit
       arrow right 50%
-REOP: diamond("Reopen?")
+REOP: diamond "Reopen?"
       down
 REJA: arrow 75% from REJ.s "  No; fix it" ljust
 CHNG: box "Developer changes code" with .n at last arrow.s fit
       arrow 50%
-FIXD: diamond("Fixed?")
+FIXD: diamond "Fixed?"
       right
 FNO:  arrow "No" above
 RES:  box "Optional:" "Update ticket resolution:" "\"Partial Fix\", etc." fit

@@ -19,6 +19,9 @@ cpto $src/src/uwfocal/16MPLT.PA RKA1:
 cpto $src/src/uwfocal/32KXII.PA RKA1:
 cpto $src/src/uwfocal/8XFIO.PA RKA1:
 cpto $src/src/uwfocal/8XFPP.PA RKA1:
+cpto $src/src/uwfocal/8NFIO.PA RKA1:
+cpto $src/src/uwfocal/8NFPP.PA RKA1:
+cpto $src/src/uwfocal/8NT.PA RKA1:
 cpto $src/src/uwfocal/BSLASH.PA RKA1:
 cpto $src/src/uwfocal/FCOM45.PA RKA1:
 cpto $src/src/uwfocal/FCOM47.PA RKA1:
@@ -32,6 +35,8 @@ cpto $src/src/uwfocal/ERRORS.FD RKA1:
 cpto $src/src/uwfocal/NOTE1.TX RKA1:
 cpto $src/src/uwfocal/NOTE2.TX RKA1:
 cpto $src/src/uwfocal/HEADER.HL RKA1:
+    # Text file containing FOCAL Floating Point tests
+cpto $src/src/uwfocal/FPTEST.TX RKA1:
     # Focal Compiled binary blobs.
 cpto $src/src/uwfocal/12DEMO.FC RKA1: /I
 cpto $src/src/uwfocal/2NDEMO.FC RKA1: /I
@@ -70,9 +75,34 @@ cpto $src/src/uwfocal/FCOM47.BN RKA1: /I
 cpto $src/src/uwfocal/LPT8I.BN RKA1: /I
 cpto $src/src/uwfocal/SCROLL.SV RKA1: /I
 
-pal8 RKA1:UWF16K.BN<RKA1:16KCPR.PA,12KFNS.PA,8XFIO.PA,8XFPP.PA,16KLIB.PA /K
+# These commands are a mess because we hit the limit
+# of the OS/8 command line.
+
+pal8 U.BN,RKB1:U.LS<RKA1:16KCPR,12KFNS,8XFIO,8XFPP,16KLIB /K
+os8 COPY RKA1:UWF16K.BN<U.BN
+os8 DELETE U.BN
+os8 RENAME RKB1:UWF16K.LS<RKB1:U.LS
+os8 MAP RKB1:UWF16K.MP<RKA1:UWF16K.BN
+
+pal8 U.BN,RKB1:U.LS<RKA1:16KCPR,12KFNS,8NFIO,8NFPP,16KLIB /K
+os8 COPY RKA1:UWFNOE.BN<U.BN
+os8 DELETE U.BN
+os8 RENAME RKB1:UWFNOE.LS<RKB1:U.LS
+os8 MAP RKB1:UWFNOE.MP<RKA1:UWFNOE.BN
+
+pal8 U.BN,RKB1:U.LS<RKA1:16KCPR,12KFNS,8NT,8NFIO,8NFPP,16KLIB /K
+os8 COPY RKA1:UWFTST.BN<U.BN
+os8 DELETE U.BN
+os8 RENAME RKB1:UWFTST.LS<RKB1:U.LS
+os8 MAP RKB1:UWFTST.MP<RKA1:UWFTST.BN
 
 os8 LOAD RKA1:UWF16K.BN
 os8 SAVE RKA1:UWF16K.SV;100
+os8 LOAD RKA1:UWFNOE.BN
+os8 SAVE RKA1:UWFNOE.SV;100
+os8 LOAD RKA1:UWFTST.BN
+os8 SAVE RKA1:UWFTST.SV;100
+
+patch $src/src/uwfocal/eae-modeb-clear.patch8
 
 

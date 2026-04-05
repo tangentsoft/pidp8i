@@ -36,19 +36,26 @@
 
 # Git commit ID and time of the latest version of the SIMH 4 project on
 # GitHub that has been merged into this source base.
-SGCID=2f66e74c506420959d2591ffd1700a9b58d59f28
-SGCTM=2021-02-03T16:02:17+01:00
+SGCID=c5d1f8c5
+SGCTM=2025-06-29T16:58:05-04:00
 
 # C build flags for the PDP-8 simulator and its PiDP-8/I extensions.
-SIM_CFLAGS := @CFLAGS@ @PI_CFLAGS@ @BUILDMODE@ \
+
+ifeq (@BUILD_PIDP8I@, 1)
+BUILD_PIDP8I_CFLAGS = -DPIDP8I -I @srcdir@/src/pidp8i -I @srcdir@/src/pinctrl
+endif
+
+SIM_CFLAGS := @CFLAGS@ @BUILDMODE@ \
 	-Wno-unused-result -Wno-parentheses \
-	-DUSE_READER_THREAD -DHAVE_DLOPEN=$(subst .,,@SH_SOEXT@) -DPIDP8I \
+	-DUSE_READER_THREAD -DHAVE_DLOPEN=$(subst .,,@SH_SOEXT@) \
 	-DSIM_ASYNCH_IO -DHAVE_GLOB \
 	-DSIM_GIT_COMMIT_ID=$(SGCID) -DSIM_GIT_COMMIT_TIME=$(SGCTM) \
 	-DSIM_BUILD_TOOL='autosetup+gmake' \
 	-D_GNU_SOURCE \
 	-U__STRICT_ANSI__ \
-	-I @srcdir@/src/SIMH -I @srcdir@/src/pidp8i -I src -I src/SIMH -I src/pidp8i
+	-I @srcdir@/src/SIMH -I src -I src/SIMH \
+	$(BUILD_PIDP8I_CFLAGS)
+
 ifneq "@HAVE_PCRE_H@" "0"
 SIM_CFLAGS += -DHAVE_PCRE_H
 SIM_LFLAGS := -lpcre
@@ -56,6 +63,8 @@ endif
 ifneq "@HAVE_PCREPOSIX_H@" "0"
 SIM_CFLAGS += -DHAVE_PCREPOSIX_H
 endif
+
+# These CFLAGS definitions look like the're not used, but adrules.mk uses them.
 PIDP8I_CFLAGS = $(SIM_CFLAGS)
 SIMH_CFLAGS = $(SIM_CFLAGS)
 SIMH_PDP8_CFLAGS = $(SIM_CFLAGS)
@@ -73,19 +82,31 @@ CC8_CROSS_CFLAGS = -w @BUILDMODE@
 D8TAPE_CFLAGS = -Wno-format @BUILDMODE@
 
 # Simpler options for src/misc/*.c
-MISC_CFLAGS = -I @srcdir@/src/pidp8i -I src/pidp8i @BUILDMODE@ -std=c99
+MISC_CFLAGS = $(BUILD_PIDP8I_CFLAGS) @BUILDMODE@ -std=c99
 
 # Even simpler options for palbart.
 PALBART_CFLAGS = @BUILDMODE@
 
 PIDP8I_SIM = bin/pidp8i-sim
 PDP8_SIM = bin/pdp8
+
+ifeq (@BUILD_PIDP8I@, 1)
+PI_BINS = \
+	libexec/scanswitch \
+	bin/pidp8i-test
+
+ifeq (@BUILD_DEEPER_THOUGHT@, 1)
+PI_BINS += bin/deeper
+endif
+endif
+
+
 BINS = $(PIDP8I_SIM) @CC8_CROSS@ \
+	$(PI_BINS) \
 	bin/d8tape \
 	bin/palbart \
-	bin/pidp8i-test \
-	bin/ptp2txt \
-	libexec/scanswitch
+	bin/ptp2txt
+
 BIN_SCRIPTS = \
 	bin/os8pkg \
 	bin/pidp8i \
@@ -124,6 +145,7 @@ BUILDDIRS := \
 	obj/cc8/os8 \
 	obj/d8tape \
 	obj/misc \
+	obj/pinctrl \
 	obj/palbart \
 	obj/os8pkg \
 	obj/pidp8i \
@@ -134,8 +156,6 @@ INSTDIRS := bin etc lib/pidp8i libexec \
 	share/boot share/include share/man/man1 share/media/os8 share/save
 
 SIM_OBJS := \
-	obj/pidp8i/gpio-common.o \
-	obj/pidp8i/main.o \
 	obj/SIMH/PDP8/pdp8_df.o \
 	obj/SIMH/PDP8/pdp8_cpu.o \
 	obj/SIMH/PDP8/pdp8_clk.o \
@@ -167,6 +187,19 @@ SIM_OBJS := \
 	obj/SIMH/sim_tmxr.o \
 	obj/SIMH/sim_video.o
 
+ifeq (@BUILD_PIDP8I@, 1)
+GPIO_OBJS := \
+	obj/pinctrl/gpiochip_bcm2712.o \
+	obj/pinctrl/gpiolib.o \
+	obj/pinctrl/gpiochip_bcm2835.o \
+	obj/pinctrl/gpiochip_rp1.o \
+	obj/pinctrl/util.o \
+	obj/pidp8i/gpio-common.o
+PIDP8I_OBJS := \
+	obj/pidp8i/main.o
+LED_OBJ := obj/pidp8i/gpio-@LED_DRIVER_MODULE@ls.o
+endif
+
 CC8_OBJS := \
 	obj/cc8/cross/code8.o \
 	obj/cc8/cross/data.o \
@@ -197,10 +230,6 @@ MISC_OBJS := \
 	obj/misc/test.o
 
 PALBART_OBJS := obj/palbart/palbart.o
-
-ifeq (@BUILD_DEEPER_THOUGHT@, 1)
-BINS += bin/deeper
-endif
 
 TEST_TMP_BINS = bin/os8-run bin/pdp8 bin/ptp2txt
 
@@ -266,12 +295,17 @@ INFILES = \
 	@srcdir@/boot/7.script.in \
 	@srcdir@/boot/run.script.in \
 	@srcdir@/boot/run-v3f.script.in \
+	@srcdir@/boot/run-v3d.script.in \
+	@srcdir@/boot/run-ock.script.in \
 	@srcdir@/boot/tss8.script.in \
 	@srcdir@/etc/pidp8i.service.in \
 	@srcdir@/etc/sudoers.in \
 	@srcdir@/etc/usb-mount@.service.in \
 	@srcdir@/lib/os8script.py.in \
+	@srcdir@/lib/os8util.py.in \
 	@srcdir@/lib/simh.py.in \
+	@srcdir@/lib/pidp8i/util.py \
+	@srcdir@/examples/host/class-os8script-demo.py.in \
 	@srcdir@/src/pidp8i/gpio-common.c.in \
 	@srcdir@/tools/simh-bisect.in \
 	@srcdir@/tools/simh-update.in \
@@ -400,8 +434,9 @@ clean:
 		$(OUTFILES) $(ADF) \
 		config.log cscope.out tags \
 		bin/*.pt bin/*.rk05 bin/*.save bin/*.tu56 bin/txt2ptp \
-		lib/*.pyc lib/*/*.pyc lib/pidp8i/dirs.py lib/pidp8i/ips.py \
-		obj/*.log obj/*.pt obj/os8.opts obj/os8pkg/* \
+		lib/*.pyc lib/*/*.pyc lib/pidp8i/dirs.py lib/pidp8i/util.py \
+		lib/pidp8i/ips.py \
+		obj/*.log obj/*.pt obj/os8.opts obj/os8pkg/* obj/*.rk05 \
 		src/config.h src/e8/e8defs.pa \
 		@srcdir@/examples/*.err
 	@find obj \( -name \*.o -o -name \*.d \) -delete
@@ -444,6 +479,8 @@ install-target: all instdirs
 		echo "Skipping media image and SIMH boot script reinstall." || \
 		$(MAKE) mediainstall
 	@ln -f $(DESTDIR)$(PREFIX)/bin/pidp8i-sim $(DESTDIR)$(PREFIX)/bin/pdp8  # run w/o PiDP-8/I extensions
+	@ln -f $(DESTDIR)$(PREFIX)/bin/pidp8i-sim $(DESTDIR)$(PREFIX)/bin/pidp8i-sim-nls  # run with forced NLS mode
+	@ln -f $(DESTDIR)$(PREFIX)/bin/pidp8i-sim $(DESTDIR)$(PREFIX)/bin/pidp8i-sim-ils  # run with forced ILS mode
 
 	@# Install CC8 stuff if built
 	@test -n "@CC8_CROSS@" && \
@@ -470,6 +507,10 @@ install-target: all instdirs
 	     -e 's#^os8mo =.*#os8mo = os8mi#' \
 		 < $(PIDP8I_DIRS) > $(DESTDIR)$(PREFIX)/$(PIDP8I_DIRS)
 	@chgrp @INSTGRP@ $(DESTDIR)$(PREFIX)/$(PIDP8I_DIRS)
+
+	# Same for os8-cp, building on above
+	@echo "Installing os8-cp..."
+	@@INSTALL@ -m 775 -g @INSTGRP@ $(OS8CP) $(DESTDIR)$(PREFIX)/bin
 
 	@# We need a directory for PIDs and such in some cases
 	@@INSTALL@ -d -m 755 $(DESTDIR)$(PREFIX)/run
@@ -500,8 +541,8 @@ ifeq (@USB_AUTOMOUNT@, 1)
 		sed -i -e 's/MountFlags=slave/MountFlags=shared/' \
 			/lib/systemd/system/systemd-udevd.service && \
 		/bin/systemctl daemon-reload && \
-		/sbin/udevadm control --reload-rules && \
-		/sbin/udevadm trigger \
+		udevadm control --reload-rules && \
+		udevadm trigger \
 	) || true
 endif
 
@@ -602,6 +643,12 @@ run: $(PIDP8I_SIM)
 runf run-v3f: $(PIDP8I_SIM) $(V3F_BOOT_TAPE)
 	$(PIDP8I_SIM) boot/run-v3f.script
 
+run-v3d: $(PIDP8I_SIM) $(V3D_RUNTIME)
+	$(PIDP8I_SIM) boot/run-v3d.script
+
+run-ock: $(PIDP8I_SIM) $(OCK_RUNTIME)
+	$(PIDP8I_SIM) boot/run-ock.script
+
 run-tss8: $(PIDP8I_SIM)
 	$(PIDP8I_SIM) boot/tss8.script
 
@@ -662,6 +709,7 @@ test-tmp-tools:
 V3D_DIST_SRCS := \
 	$(OS8RUN) $(PIDP8I_DIN) \
 	lib/pidp8i/dirs.py \
+	lib/pidp8i/util.py \
 	$(V3D_DIST_SCRIPT) \
 	@srcdir@/src/os8/v3d/SYSTEM/LCSYS.BI \
 	@srcdir@/src/os8/v3d/SYSTEM/UCSYS.BI \
@@ -710,6 +758,7 @@ OS8_OCK_FIV_SOURCES := \
 OS8_OCK_DIST_SRCS := \
 	$(OS8RUN) $(PIDP8I_DIN) \
 	lib/pidp8i/dirs.py \
+	lib/pidp8i/util.py \
 	$(OS8_OCK_DIST_MAKER) \
 	@srcdir@/media/os8/al-*-ba-*.tu56 \
 	@srcdir@/media/os8/subsys/*.tu56 \
@@ -760,6 +809,7 @@ $(PKGS_INCLUDE): $(OS8_PKGS_SELECTED)
 OS8_SRC_SRCS = \
 	$(OS8RUN) $(PIDP8I_DIN) \
 	lib/pidp8i/dirs.py \
+	lib/pidp8i/util.py \
 	$(V3D_SRC_SCRIPT) \
 	@srcdir@/media/os8/al-*-sa-*.tu56
 
@@ -869,9 +919,11 @@ obj/cc8/os8/%.c: @srcdir@/src/cc8/examples/%.c
 $(BUILDDIRS):
 	mkdir -p $@
 
-$(PIDP8I_SIM): $(SIM_OBJS) obj/pidp8i/gpio-@LED_DRIVER_MODULE@ls.o
-	$(CC) -o $@ @PI_LFLAGS@ $^ $(LIBS) $(SIM_LFLAGS) @PI_LIBS@
+$(PIDP8I_SIM): $(SIM_OBJS) $(GPIO_OBJS)  $(PIDP8I_OBJS) $(LED_OBJ)
+	$(CC) -o $@ $^ $(LIBS) $(SIM_LFLAGS)
 	ln -f bin/pidp8i-sim bin/pdp8
+	ln -f bin/pidp8i-sim bin/pidp8i-sim-nls
+	ln -f bin/pidp8i-sim bin/pidp8i-sim-ils
 
 bin/cc8: $(CC8_OBJS)
 	$(CC) $(CC8_CROSS_CFLAGS) -o $@ $^ $(LIBS)
@@ -882,9 +934,6 @@ bin/d8tape: $(D8TAPE_OBJS)
 bin/palbart: $(PALBART_OBJS)
 	$(CC) $(PALBART_CFLAGS) -o $@ $^
 
-bin/pidp8i-test: obj/misc/test.o obj/pidp8i/gpio-nls.o obj/pidp8i/gpio-common.o
-	$(CC) -o $@ $(CFLAGS) @PI_CFLAGS@ @PI_LFLAGS@ $^ $(LIBS) @PI_LIBS@ -lncurses
-
 bin/ptp2txt: obj/misc/ptp2txt.o
 	$(CC) -o $@ $^
 	ln -f bin/ptp2txt bin/txt2ptp
@@ -892,14 +941,21 @@ bin/ptp2txt: obj/misc/ptp2txt.o
 bin/txt2ptp: bin/ptp2txt
 	ln -f bin/ptp2txt bin/txt2ptp
 
-bin/deeper: obj/misc/deeper.o obj/pidp8i/gpio-@LED_DRIVER_MODULE@ls.o obj/pidp8i/gpio-common.o
-	$(CC) -o $@ $(CFLAGS) @PI_CFLAGS@ @PI_LFLAGS@ $^ $(LIBS) @PI_LIBS@
+# The deeper, pidp8i-test, and scanswitch programs only make sense if we
+# have actual PiDP8i hardware
+ifeq (@BUILD_PIDP8I@, 1)
+bin/pidp8i-test: $(GPIO_OBJS) obj/misc/test.o obj/pidp8i/gpio-nls.o
+	$(CC) -o $@ $(CFLAGS) $^ $(LIBS) -lncurses
+
+bin/deeper: obj/misc/deeper.o $(LED_OBJ) $(GPIO_OBJS)
+	$(CC) -o $@ $(CFLAGS) $^ $(LIBS)
+
+libexec/scanswitch: $(GPIO_OBJS) obj/misc/scanswitch.o obj/pidp8i/gpio-nls.o
+	$(CC) -o $@ $(CFLAGS) $^ $(LIBS)
+endif
 
 doc/e8-manual.pdf: doc/e8-manual.md
 	tools/mkmanpdf doc/e8-manual
-
-libexec/scanswitch: obj/misc/scanswitch.o obj/pidp8i/gpio-nls.o obj/pidp8i/gpio-common.o
-	$(CC) -o $@ $(CFLAGS) @PI_CFLAGS@ @PI_LFLAGS@ $^ $(LIBS) @PI_LIBS@
 
 # Reconfigure whenever one of the *.in or autosetup files changes unless
 # this is "make clean".
@@ -929,7 +985,11 @@ src/pidp8i/gpio-common.c: @srcdir@/tools/version
 	$(SIM_OBJS:.o=.d) \
 	$(CC8_OBJS:.o=.d) \
 	$(D8TAPE_OBJS:.o=.d) \
-	$(MISC_OBJS:.o=.d) \
-	$(PALBART_OBJS:.o=.d)
+	$(PALBART_OBJS:.o=.d) \
+	$(GPIO_OBJS_OBJS:.o=.d) \
+	$(PIDP8I_OBJS:.o=.d) \
+	$(LED_OBJ:.o=.d) \
+	$(MISC_OBJS:.o=.d)
+
 -include $(ADF)
 

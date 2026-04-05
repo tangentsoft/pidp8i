@@ -279,6 +279,11 @@ end enabled tc08
 
 os8 R CCL
 
+begin enabled v3f
+  print patching SET for no-scope rubout fix
+  patch $src/patches/os8/v3f/SET-21.26.4M-v1F.patch8
+end enabled v3f
+
 # Further system initialization
 
 os8 SET TTY COL 3

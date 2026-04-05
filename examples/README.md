@@ -334,5 +334,5 @@ the terms of [the SIMH license][sl].
 [pal]:   https://tangentsoft.com/pidp8i/doc/trunk/examples/add.pal
 [label]: https://tangentsoft.com/pidp8i/dir?ci=trunk&name=labels
 [lread]: https://tangentsoft.com/pidp8i/doc/trunk/labels/README.md
-[howto]: http://obsolescence.wixsite.com/obsolescence/how-to-use-the-pidp-8
+[howto]: https://obsolescence.dev/pidp-8-how-to-use.html
 [sl]:    https://tangentsoft.com/pidp8i/doc/trunk/SIMH-LICENSE.md

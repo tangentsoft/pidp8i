@@ -92,7 +92,7 @@ typedef struct {
 
 /* Unit flags */
 
-#define MTUF_V_WLK      (UNIT_V_UF + 0)                 /* write locked */
+#define MTUF_V_UF       (UNIT_V_UF + 0)
 #define MTUF_F_STD      0                               /* SIMH format */
 #define MTUF_F_E11      1                               /* E11 format */
 #define MTUF_F_TPC      2                               /* TPC format */
@@ -110,8 +110,7 @@ typedef struct {
 #define MTAT_F_RSTS     3                               /* RSTS ANSI type */
 #define MTAT_F_VAR      4                               /* RSTS VAR ANSI type */
 
-#define MTUF_V_UF       (MTUF_V_WLK + 1)
-#define MTUF_WLK        (1u << MTUF_V_WLK)
+#define MTUF_WLK        UNIT_WLK
 #define MTUF_WRP        (MTUF_WLK | UNIT_RO)
 
 #define MT_SET_PNU(u)   (u)->dynflags |= UNIT_TAPE_PNU
@@ -180,6 +179,7 @@ typedef void (*TAPE_PCALLBACK)(UNIT *unit, t_stat status);
 
 /* Prototypes */
 
+t_stat sim_tape_init (void);
 t_stat sim_tape_attach_ex (UNIT *uptr, const char *cptr, uint32 dbit, int completion_delay);
 t_stat sim_tape_attach (UNIT *uptr, CONST char *cptr);
 t_stat sim_tape_detach (UNIT *uptr);
@@ -231,9 +231,10 @@ t_stat sim_tape_show_capac (FILE *st, UNIT *uptr, int32 val, CONST void *desc);
 t_stat sim_tape_set_dens (UNIT *uptr, int32 val, CONST char *cptr, void *desc);
 t_stat sim_tape_show_dens (FILE *st, UNIT *uptr, int32 val, CONST void *desc);
 t_stat sim_tape_density_supported (char *string, size_t string_size, int32 valid_bits);
+const char *sim_tape_error_text (t_stat stat);
 t_stat sim_tape_set_asynch (UNIT *uptr, int latency);
 t_stat sim_tape_clr_asynch (UNIT *uptr);
-t_stat sim_tape_test (DEVICE *dptr);
+t_stat sim_tape_test (DEVICE *dptr, const char *cptr);
 t_stat sim_tape_add_debug (DEVICE *dptr);
 
 #ifdef  __cplusplus

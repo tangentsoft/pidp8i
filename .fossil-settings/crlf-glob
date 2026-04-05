@@ -19,3 +19,7 @@ src/cc8/os8/*.sb
 
 src/PDP8/pdp8_*.[ch]
 src/PDP8/pidp8i.c.in
+
+src/os8/*/*
+src/uwfocal/*
+src/focal69/*

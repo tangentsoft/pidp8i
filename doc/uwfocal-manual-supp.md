@@ -55,17 +55,19 @@ you in other contexts, so we encourage you to read this entire section.
 
 If you are SSHing into your PiDP-8/I, you might think to write your
 FOCAL programs in your favorite text editor on your client PC then copy
-and paste that text into U/W FOCAL over SSH. Currently, that won't work.
-(2017.10.05) We believe it is because of the way U/W FOCAL handles
-terminal I/O and interrupts. If you try, the input ends up trashed in
-FOCAL.
+and paste that text into U/W FOCAL over SSH. That won't work.
+We believe it is because of the way U/W FOCAL handles
+terminal I/O and interrupts, being written with the assumption that
+such input is coming from a 110 bps Teletype or at most a 300 bps
+“high-speed” paper tape reader. If you try this over a modern gigabit
+class SSH connection, the input ends up trashed in FOCAL.
 
 
 #### <a id="ls-pip"></a>The Way That Works
 
 "But I really really want to write my FOCAL programs in [my favorite
 text editor][mfte] and paste them into my PiDP-8/I," I hear you say.
-Dispair not. There is a path.  Follow.
+Dispair not. There is a path. Follow.
 
 The problem affecting U/W FOCAL which prevents it from handling input at
 modern paste-through-SSH speeds doesn't affect OS/8 itself, so we'll use
@@ -734,7 +736,10 @@ command/feature doesn't exist at all in the version of U/W FOCAL we
 distribute or it doesn't do anything useful, lacking support within the
 version of SIMH we distribute.
 
-Broadly, these features are for the PDP-12, the LAB-8/e, Tektronix
+The `FPAL` function, extensively described in the [U/W FOCAL Manual][uwfm]
+is completely missing.
+
+Broadly, the hardware features are for the PDP-12, the LAB-8/e, Tektronix
 terminals, and pen plotters. Should anyone extend SIMH with a way to
 control such hardware (or emulations of it) we may consider putting
 these features back into our distribution of U/W FOCAL.
@@ -742,6 +747,8 @@ these features back into our distribution of U/W FOCAL.
 In the meantime, the following facilities do not work:
 
 *   The `FADC`, `FJOY`, `FLS`, `FRS`, and `FXL` functions don't exist
+
+*   There is no interval timer, so `FTIM` is unimplemented.
 
 *   There is no plotter support in SIMH, so the `PLOT` command doesn't
     exist
@@ -855,6 +862,26 @@ This document is our attempt to fill these gaps and to supplement those
 other documents.  [Extensions and corrections][hack] are welcome.
 
 
+## <a id="development"></a>Further Development
+
+In this repository, we are building U/W FOCAL from source and
+we are curating some further development.
+
+Our source tree for U/W FOCAL can be found [here][uwf-src].
+
+The build system creates an rk05 image containing these sources
+and the assembled binaries, lists, map files and executables,
+`.../bin/uwfocal.rk05`. There are sources we've not attempted
+to assemble, but we've recently created UWFNOE.SV suitable
+for running on hardware that lacks an EAE (extended arithmetic
+element) board.
+
+The `os8-run` script to create the `uwfocal.rk05` image can be 
+found [here][uwf-script].
+
+Further [contributions][hack] are encouraged!
+
+
 ## <a id="references"></a>References
 
 The primary sources for this supplement are:
@@ -885,11 +912,13 @@ The primary sources for this supplement are:
 [uwfd]: http://www.pdp8.net/pdp8cgi/query_docs/view.pl?id=191
 [uwfm]: https://tangentsoft.com/pidp8i/doc/trunk/doc/uwfocal-manual.md
 [uwfr]: https://tangentsoft.com/pidp8i/doc/trunk/doc/uwfocal-refcards.md
+[uwf-src]: https://tangentsoft.com/pidp8i/dir?ci=tip&name=src/uwfocal
+[uwf-script]: https://tangentsoft.com/pidp8i/file?name=scripts/misc/uwfocal-rk05.os8&ci=tip
 
 
 ### <a id="license"></a>License
 
-Copyright © 2017 by Warren Young and Bill Cattey. Licensed under the
+Copyright © 2017, 2021 by Warren Young and Bill Cattey. Licensed under the
 terms of [the SIMH license][sl].
 
 [sl]: https://tangentsoft.com/pidp8i/doc/trunk/SIMH-LICENSE.md

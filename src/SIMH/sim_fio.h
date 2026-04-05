@@ -37,6 +37,8 @@
 extern "C" {
 #endif
 
+#include <sys/stat.h>
+
 #define FLIP_SIZE       (1 << 16)                       /* flip buf size */
 #define fxread(a,b,c,d)         sim_fread (a, b, c, d)
 #define fxwrite(a,b,c,d)        sim_fwrite (a, b, c, d)
@@ -62,6 +64,7 @@ int sim_fseek (FILE *st, t_addr offset, int whence);
 int sim_fseeko (FILE *st, t_offset offset, int whence);
 t_bool sim_can_seek (FILE *st);
 int sim_set_fsize (FILE *fptr, t_addr size);
+t_stat sim_set_file_times (const char *file_name, time_t access_time, time_t write_time);
 int sim_set_fifo_nonblock (FILE *fptr);
 size_t sim_fread (void *bptr, size_t size, size_t count, FILE *fptr);
 size_t sim_fwrite (const void *bptr, size_t size, size_t count, FILE *fptr);
@@ -70,6 +73,10 @@ uint32 sim_fsize_name (const char *fname);
 t_offset sim_ftell (FILE *st);
 t_offset sim_fsize_ex (FILE *fptr);
 t_offset sim_fsize_name_ex (const char *fname);
+int sim_stat (const char *fname, struct stat *stat_str);
+int sim_chdir(const char *path);
+int sim_mkdir(const char *path);
+int sim_rmdir(const char *path);
 t_stat sim_copyfile (const char *source_file, const char *dest_file, t_bool overwrite_existing);
 char *sim_filepath_parts (const char *pathname, const char *parts);
 char *sim_getcwd (char *buf, size_t buf_size);
@@ -80,8 +87,12 @@ typedef void (*DIR_ENTRY_CALLBACK)(const char *directory,
                                    const struct stat *filestat,
                                    void *context);
 t_stat sim_dir_scan (const char *cptr, DIR_ENTRY_CALLBACK entry, void *context);
+char **sim_get_filelist (const char *filename);
+void sim_free_filelist (char ***pfilelist);
+void sim_print_filelist (char **filelist);
 
 void sim_buf_swap_data (void *bptr, size_t size, size_t count);
+void sim_byte_swap_data (void *bptr, size_t size, size_t count);
 void sim_buf_copy_swapped (void *dptr, const void *bptr, size_t size, size_t count);
 const char *sim_get_os_error_text (int error);
 typedef struct SHMEM SHMEM;

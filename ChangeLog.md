@@ -1,5 +1,174 @@
 # PiDP-8/I Changes
 
+<a id="planned"></a>
+
+## Under consideration for incorporation into subsequent releases
+
+### Major Features
+
+
+### Bug Fixes
+
+
+### Pie in the Sky
+
+* SIMH PDP-8 Family setups.
+* Play music. See Bernhard's simulator work in  [PDP8-Lovers] PDP-8/E Simulator 2.4 plays music 2/22/22
+* van der Mark simulator work and later OS/8 updates with Vince Slyngstad.
+
+----
+
+<a id="2026-04-13"></a>
+## Version 2026.04.13 — Not yet released
+
+This release rolls up over four years of development since 2021-02-14.
+
+### Simulator Core
+
+* Support for inverted Deposit front panel switch. You can install
+the Deposit switch upside-down and it will work just fine.
+* Updated SIMH to the Open SIMH epoch (post-2022) with numerous
+bug fixes and device improvements.
+* Added cycle-accurate timing support.
+* CPU cleanup branch merged (2023-07), simplifying core instruction
+emulation and removing legacy cruft.
+* Fixed a crash in the emulated FPP when using double-precision
+math from FORTRAN IV (contributed by Rick Murphy).
+
+### Platform & Hardware Support
+
+* Raspberry Pi 5 is now supported (2024-11).
+* ILS2 interface support added (2022-09).
+
+### OS/8 Environment & Tools
+
+* Change of default boot environment from v3d to ock (the OS/8 Combined Kit
+run images built from source).
+* Replaced the `use-ock` build option with `runtime` which can be either
+`v3d` or `ock` with `ock` as the default.
+* Merged `clean-os8-packs` branch (2023-03) to improve OS/8 disk
+packaging.
+* Merged `cc8-merge` branch (2022-06) with alternate OS/8
+bootscript and compiler improvements.
+* Fixed `os8-cp` install ordering (2024-02) to ensure it comes
+after `os8-run`.
+* Fixed `SET TTY NO SCOPE` operation under v3f and ock. Page zero
+literals moved in `OS8.PA`, but `SET` had old locations hard coded
+in `KBMTBL`. Source change in ock. Patch in v3f.
+* Rewrite of `LCSYS.BI` and `UCSYS.BI` to avoid breaking
+no-scope rubout support for v3d, v3f, and ock.
+* `os8-cp` Changed to mount system device as a scratch
+image, thereby enabling mutual exclusion when running
+multiple instances. Documented that this means writes
+to `SYS:` and `DSK:` won't persist.
+
+### Host Integration & Build System
+
+* Adopted [Black](https://black.readthedocs.io/) for Python style
+consistency. All Python source and examples reformatted.
+* Added a Python style guide and a table of contents to
+`CONTRIBUTING.md`.
+* Converted scripts such as
+`examples/host/class-os8script-demo.py` to `.py.in` form,
+parameterized with `@PYCMD@`.
+* Prerequisites for Mac in README.md have been updated to
+reflect the current Python reality, coping with keeping
+a Python 3.9 baseline on systems that may have installed
+much more recent versions and needing compatibility.
+* Updated `auto.def` and `Makefile.in` to support the above.
+* Improved `systemd` unit files (e.g., `Type=notify` support).
+* `bosi prepare` now regenerates shredded SSH host keys on first
+boot, removing a manual step. (Note that `bosi` is now legacy.)
+* Problem with rebuilding ock fixed. Root cause: Missing -z
+support in os8-cp. Implemented for command line arguments.
+Future work would be needed to add it for the action plan file.
+* Update to tools/mkrel to stop using "f" alias for fossil.
+bash doesn't obey aliases in non-interactive mode.
+
+### Developer Tooling
+* Python code updated to enforce strict type checking.
+(from `pyclean` branch, merged 2025-08).
+
+### Subsystem Updates
+
+* U/W FOCAL:
+    -   Documentation: We now clarify that `FTIM` and `FPAL` arent supported.
+    -   A work-alike for the lost modules enabling U/W FOCAL to run without
+    EAE hardware has been written, integrated and tested as alternate
+    versions: UWFNOE and UWFTST, the latter allowing run-time comparison
+    of the emulation with the EAE actions.
+
+* palbart update to 2.16 from Dave Gesswein. Changes since previously deployed version:
+    -   v2.14 07Mar23  DJG  Fixed compile warning about possible buffer overrun.
+    -   v2.15 31Oct23  FPW  Fixed FLTG, patch from Folke Will. FLTG is palbart extension
+        from MACRO-8
+    -   02Jan24  DJG  Added -b to allow code PAL8 accepts but bad practice
+    -   v2.16 28May24  DBA  Added RK8E instructions
+
+### Documentation & Usability
+
+* Updated README.md to provide a better roadmap to getting different tasks done.
+also split out the long config options section to its own doc.
+* Updated Home wiki page to reflect current hardware support,
+legacy status of NLS and single-core images, availability of
+Oscar's pre-built images and build instructions, status of the
+upcoming release, the PDP-8/I front panel vs. PDP-8/e instruction
+set distinction, and updated copyright.
+* Updated Pikchr flowcharts.
+* Fixed broken Markdown links and rendering problems.
+* Various README cleanups and improved error messages for common
+user mistakes.
+* Update UW FOCAL documentation: `FTIM` and `FPAL`
+
+### Binary OS Image Build System
+
+* Replaced the legacy `bosi` bash script with a modern
+  [rpi-image-gen](https://github.com/raspberrypi/rpi-image-gen)-based
+  build pipeline (`tools/pidp8i-image-gen/`). Images are now built
+  entirely inside a chroot on a Raspberry Pi 5 host, eliminating the
+  need for a live target system during the build.
+* The new images are based on **Debian Trixie** (64-bit ARM) rather
+  than Raspberry Pi OS Buster Lite (Debian 10, end-of-life 2022).
+* The NLS (No Lamp Simulator) image variant is retired. The Pi Zero 2
+  W — the new minimum supported target — is fast enough to build the
+  OS/8 RK05 disk images from source.
+* The original Pi Zero (BCM2835, ARMv6) is no longer supported by the
+  binary image build process. The legacy `bosi` tool is preserved in
+  `tools/bosi` for anyone who needs ARMv6 images.
+* Binary images now support headless WiFi setup: edit
+  `wpa_supplicant-wlan0.conf` on the boot partition before first boot
+  to pre-configure your network credentials.
+* SSH is enabled and working out of the box. The manual
+  `dpkg-reconfigure openssh-server` step previously required is no
+  longer needed.
+* The default password has changed from to satisfy modern password
+  complexity requirements.
+
+
+<a id="2022xxyy"></a>
+## Version 2022.xx.yy — Alas, never happened.
+
+*   The BOSI images now regenerate their shredded SSH server keys on
+    first boot, so it is no longer necessary to manually do this at a
+    console to get `sshd` running.
+
+*   Updated SIMH to 2022-01-06 version, GitHub commit 030a47bdb47.
+    Notable changes since the prior update are:
+
+    -   Improved device conflict warnings.
+    -   Added a diagnostic mode to the real-time clock used by TSS/8.
+    -   The FPP can display its own device number in SIMH command
+        console output.
+    -   Fixed a crash in the emulated FPP when using double-precision
+        math from FORTRAN IV.  Fix by Rick Murphy.
+    -   Fixed a WC memory overwrite bug in the DECtape, DF32 fixed-head
+        disk, and RF08 fixed-head disk simulators.
+    -   Fixed RF/DF and LP decoding
+
+*   The U/W FOCAL package was silently depending on the prior state of
+        EAE mode B, making its build order-dependent relative to other
+        packages such as Adventure.
+
 <a id="20210214"></a>
 ## Version 2021.02.14 — The Quarantine Release
 
