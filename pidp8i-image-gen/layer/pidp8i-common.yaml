@@ -39,6 +39,9 @@ mmdebstrap:
     - wireless-regdb
     - wireless-tools
     - dhcpcd
+    # additional POSIXy things we want that aren't in the base image
+    - less
+    - vim
 
   customize-hooks:
     # ── Mirrors bosi do_build ──────────────────────────────────────────
