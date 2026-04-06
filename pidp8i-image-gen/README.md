@@ -129,7 +129,7 @@ On the software deployment host:
 ```bash
 r=$(date +%F)
 s=pidp8i-trixie.img.zst
-d=$(echo $i | sed -e s/-/-${r}-/ -e s/zst/xz/)
+d=$(echo $s | sed -e s/-/-${r}-/ -e s/zst/xz/)
 cd ~/src/tangentsoft.com/trunk
 ssh pi5 "cat rpi-image-gen/work/deploy-${r}/${s}" | zstd -d | xz -9 > dl/${d}
 make synch
