@@ -96,11 +96,21 @@ sudo ./rpi-image-gen build -c pidp8i-trixie.yaml \
 To target a specific device:
 
 ```bash
-sudo ./rpi-image-gen build -S ~/pidp8i-image-gen -c pidp8i-trixie.yaml \
+sudo ./rpi-image-gen build \
+  -S ~/pidp8i-image-gen \
+  -c pidp8i-trixie.yaml \
   -- IGconf_device_layer=rpizero2w
 ```
 
 The output image is written to `~/rpi-image-gen/work/deploy-<date>/`.
+
+If `/tmp` on your build box is a `tmpfs`, you may run out of scratch
+space. You can fix it like so:
+
+```bash
+sudo mkdir -m 1777 /media/usb/tmp
+sudo TMPDIR=/media/usb/tmp ./rpi-image-gen build …
+```
 
 When iterating on that build process, you may prefer to maintain a
 parallel clone of the above on a more powerful development system,
