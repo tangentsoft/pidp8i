@@ -73,11 +73,8 @@ mmdebstrap:
       '
 
     # Phase 3: Install built artifacts system-wide (runs as root)
-    - |
-      chroot "$1" '
-        make -C /home/pidp8i/pidp8i install
-        make clean
-      '
+    - chroot "$1" make -C /home/pidp8i/pidp8i install
+    - chroot "$1" su - pidp8i -c 'cd pidp8i ; fossil clean --force'
 
     # ── GPIO permissions ───────────────────────────────────────────────
     # Install udev rule so /dev/gpiomem is accessible to the gpio group.
