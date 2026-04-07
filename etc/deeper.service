@@ -35,7 +35,7 @@ Documentation=https://tangentsoft.com/pidp8i/wiki?name=Incandescent+Thought
 
 [Service]
 Type=simple
-ExecStart=/home/pidp8i/src/pidp8i/trunk/bin/deeper
+ExecStart=/opt/pidp8i/bin/deeper
 
 [Install]
 WantedBy=default.target
