@@ -37,6 +37,8 @@
 import os
 import sys
 
+import pexpect
+
 sys.path.insert(0, os.path.dirname(__file__) + "/../lib")
 sys.path.insert(0, os.getcwd() + "/lib")
 
@@ -381,7 +383,11 @@ class OS8Script:
         # Create the pre-compiled regex array too.
         self.replies_rex[name] = []
         for item in self.replies[name]:
-            self.replies_rex[name].append(re.compile(item[1]))
+            this=item[1]
+            if this in [pexpect.TIMEOUT, pexpect.EOF]:
+                self.replies_rex[name].append(this)
+            else:
+                self.replies_rex[name].append(re.compile(this))
         return True
 
     def __init__(

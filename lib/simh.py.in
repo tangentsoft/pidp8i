@@ -135,6 +135,10 @@ class Simh:
     #       these replies along with the OS/8 replies.
     #       The replies interface holds both kinds.
     #       The context determines if we use the third element.
+    #
+    # We add two "guard items" at the end of the array to gracefully
+    # catch EOF and TIMEOUT. In this way calls to expect don't all
+    # have to be wrapped in a try/except construct.
 
     _simh_replies: list[tuple[str, str, bool]] = [
         # Prompts:
@@ -142,6 +146,8 @@ class Simh:
         # Guard against case we used the simh table when we meant the OS/8 table.
         ("Monitor Prompt", r"\n\.$", False),
         ("Non-existent device", r"Non-existent device", False),
+        ("Timeout (no matching string?)", pexpect.TIMEOUT, False),  # Probably doesn't return to KBM.
+        ("Unexpected End of file", pexpect.EOF, False),     # Probably doesn't return to KBM.
     ]
 
     ####_os8_replies ##################################################
@@ -166,6 +172,10 @@ class Simh:
     #        keyboard monitor, rather than continuing in the program.
     #        True for returned to the keyboard monitor.
     #        False for did not return to monitor, but intead stayed running.
+    #
+    # We add two "guard items" at the end of the array to gracefully
+    # catch EOF and TIMEOUT. In this way calls to expect don't all
+    # have to be wrapped in a try/except construct.
 
     _os8_replies: list[tuple[str, str, bool]] = [
         # Prompts:
@@ -244,6 +254,8 @@ class Simh:
             False,
         ),
         ("LINE TOO LONG IN FILE", r"LINE TOO LONG IN FILE#\d+", False),
+        ("Timeout (no matching string?)", pexpect.TIMEOUT, False),  # Probably doesn't return to KBM.
+        ("Unexpected End of file", pexpect.EOF, False),     # Probably doesn't return to KBM.
     ]
 
     # Pattern to match a SIMH command.  The command verb ends up in
@@ -286,12 +298,20 @@ class Simh:
         # Pre-compile our os8_replies regexps.
         self._os8_replies_rex: list[InputRePattern] = []
         for item in self._os8_replies:
-            self._os8_replies_rex.append(re.compile(item[1]))
+            this=item[1]
+            if this in [pexpect.TIMEOUT, pexpect.EOF]:
+                self._os8_replies_rex.append(this)
+            else:
+                self._os8_replies_rex.append(re.compile(this))
 
         # Pre-compile our simh_replies regexps.
         self._simh_replies_rex: list[InputRePattern] = []
         for item in self._simh_replies:
-            self._simh_replies_rex.append(re.compile(item[1]))
+            this=item[1]
+            if this in [pexpect.TIMEOUT, pexpect.EOF]:
+                self._simh_replies_rex.append(this)
+            else:
+                self._simh_replies_rex.append(re.compile(this))
 
         # Turn off pexpect's default inter-send() delay.  We add our own as
         # necessary.  The conditional tracks an API change between 3 and 4.
@@ -378,6 +398,10 @@ class Simh:
         outstr: str = prefix + " {" + cast(str, self._child.before) + "}"
         print(outstr)
 
+    def dbg_buffer(self, prefix: str):
+        outstr: str = prefix + " {" + cast(str, self._child.buffer) + "}"
+        print(outstr)
+
     def dbg_after(self, prefix: str):
         outstr: str = prefix + " {" + self.child_after() + "}"
         print(outstr)
@@ -437,7 +461,7 @@ class Simh:
     #### test_result ######################################################
     # Given a result number, an expected result, and an array of result elements,
     # return True if the result matched expected value.
-    # If caller is not the empty string, print a message about it.
+    # If prefix is not the empty string, print a message about it.
     #
     # This routine does the repetitive work of testing results returned
     # from running a command, and optionally printing status.
@@ -447,25 +471,26 @@ class Simh:
         reply: int,
         expected: str,
         results: Union[list[list[str]], list[tuple[str, str, bool]]],
-        caller: str,
+        prefix: str,
         debug: bool = False,
     ) -> bool:
         # Cover case of utter failure.
         if reply == -1:
-            if debug or caller != "":
-                print(caller + ": failure.")
+            if debug or prefix != "":
+                print(prefix + ": failure.")
             return False
         reply_ID = results[reply][0]
         if debug:
             print("test_result: Got reply: " + str(reply))
             self.dbg_before("\tmatch before:")
+            self.dbg_buffer("\tmatch buffer:")
             self.dbg_after("\tmatch after:")
         if reply_ID.lower() == expected.lower():
             return True
         else:
-            if caller != "":
+            if prefix != "":
                 print(
-                    caller
+                    prefix
                     + ': Expected: "'
                     + expected
                     + '". Instead got: "'
@@ -499,9 +524,9 @@ class Simh:
     # Convenience wrapper for test_result that uses SIMH replies.
 
     def simh_test_result(
-        self, reply: int, expected: str, caller: str, debug: bool = False
+        self, reply: int, expected: str, prefix: str, debug: bool = False
     ) -> int:
-        return self.test_result(reply, expected, self.simh_replies, caller)
+        return self.test_result(reply, expected, self.simh_replies, prefix)
 
     #### simh_send_line ########################################################
     # Send a line to simh while managing context.
@@ -857,7 +882,7 @@ class Simh:
             if self.verbose:
                 print("rx is disabled. Enabling...")
             reply = self.simh_cmd("set rx enabled")
-            self.simh_test_result(reply, "Prompt", "set_rx_config enable  rx")
+            self.simh_test_result(reply, "Prompt", "set_rx_config enable " + to_rx)
             # Retry getting rx info
             lines = self.do_simh_show("rx")
             rx_type = self.parse_show_rx_dev(lines)
@@ -1013,9 +1038,9 @@ class Simh:
     # Convenience wrapper for test_result that uses OS/8 replies.
 
     def os8_test_result(
-        self, reply: int, expected: str, caller: str, debug: bool = False
+        self, reply: int, expected: str, prefix: str, debug: bool = False
     ) -> bool:
-        return self.test_result(reply, expected, self._os8_replies, caller, debug)
+        return self.test_result(reply, expected, self._os8_replies, prefix, debug)
 
     #### mk_os8_name # ###################################################
     # Create an OS/8 filename: of the form XXXXXX.YY
@@ -1241,7 +1266,7 @@ class Simh:
         # relying on txt2ptp to insert the Ctrl-Z EOF marker at the end of
         # the file.
         reply = self.simh_cmd("attach -r ptr " + pt, debug=debug)
-        self.simh_test_result(reply, "Prompt", "os8_pip_to attaching ptr")
+        self.simh_test_result(reply, "Prompt", "os8_pip_to attaching ptr to "+ path)
         # Enter OS/8.
         self.simh_restart_os8(caller="os8_pip_to")
 
@@ -1249,7 +1274,7 @@ class Simh:
         # Has PIP Startup been successful?
         if (
             self.os8_test_result(
-                reply, "Command Decoder Prompt", "os8_pip_to 0", debug=debug
+                reply, "Command Decoder Prompt", "os8_pip_to 0 on " + path, debug=debug
             )
             == False
         ):
@@ -1260,7 +1285,7 @@ class Simh:
             print("os8_pip_to: Sending: " + dest + "<PTR:" + option)
         reply = self.os8_cmd(dest + "<PTR:" + option, debug=debug)
         if (
-            self.os8_test_result(reply, "PIP Continue", "os8_pip_to 1", debug=debug)
+            self.os8_test_result(reply, "PIP Continue", "os8_pip_to 1 on " + path, debug=debug)
             == False
         ):
             # If we got "PIP Continue" we keep going. Otherwise return.
@@ -1275,14 +1300,14 @@ class Simh:
         reply = self.child_expect(pip_rex)
         if reply != 0:
             self.os8_test_result(
-                reply - 1, "Command Decoder Prompt", "os8_pip_to 2", debug=debug
+                reply - 1, "Command Decoder Prompt", "os8_pip_to 2 on " + path, debug=debug
             )
         # If we did not return to monitor hit escape to exit PIP.
         if self._os8_replies[reply - 1][2] == False:
             self.os8_send_ctrl("[")  # Success or Non-fatal error.
             # Must exit PIP and wait for monitor prompt. Complain if we don't get it!
             reply = self.child_expect(self.os8_replies_rex)
-            self.os8_test_result(reply, "Monitor Prompt", "os8_pip_to 3")
+            self.os8_test_result(reply, "Monitor Prompt", "os8_pip_to 3 on " + path, debug=debug)
         # detach ptr
         # self.esc_to_simh ()
         # self.simh_cmd ('detach ptr ')
@@ -1321,7 +1346,7 @@ class Simh:
 
         if option != "" and option not in self._valid_pip_options:
             print(
-                "Invalid PIP option: " + option + ". Ignoring os8_pip_from on: " + path
+                "Invalid PIP option: " + option + ". Ignoring os8_pip_from on " + path
             )
             return
 
@@ -1333,14 +1358,14 @@ class Simh:
             os.remove(path)
 
         reply = self.simh_cmd("attach ptp " + path, debug=debug)
-        self.simh_test_result(reply, "Prompt", "os8_pip_from attachng ptp")
+        self.simh_test_result(reply, "Prompt", "os8_pip_from attachng ptp to " + path)
         # Enter OS/8.
         self.simh_restart_os8(caller="os8_pip_from 0")
 
         reply = self.os8_cmd("R PIP", debug=debug)
         # Has PIP Startup been successful?
         if (
-            self.os8_test_result(reply, "Command Decoder Prompt", "os8_pip_from 0")
+            self.os8_test_result(reply, "Command Decoder Prompt", "os8_pip_from 0 on " + path)
             == False
         ):
             return
@@ -1349,7 +1374,7 @@ class Simh:
         reply = self.os8_cmd("PTP:<" + os8name + option, debug=debug)
         # Test for Success
         if (
-            self.os8_test_result(reply, "Command Decoder Prompt", "os8_pip_from 1")
+            self.os8_test_result(reply, "Command Decoder Prompt", "os8_pip_from 1 on " + path)
             == False
         ):
             # There is an empty PTP file we need to remove.
@@ -1362,10 +1387,10 @@ class Simh:
         self.os8_send_ctrl("[")  # exit PIP
         # Must wait for monitor prompt. Complain if we don't get it!
         reply = self.child_expect(self.os8_replies_rex)
-        self.os8_test_result(reply, "Monitor Prompt", "os8_pip_from 2")
+        self.os8_test_result(reply, "Monitor Prompt", "os8_pip_from 2 on " + path)
 
         reply = self.simh_cmd("detach ptp", debug=debug)  # Clean flush of buffers.
-        self.simh_test_result(reply, "Prompt", "os8_pip_from detaching ptp")
+        self.simh_test_result(reply, "Prompt", "os8_pip_from detaching ptp from " + path)
         # Enter OS/8.
         self.simh_restart_os8(caller="os8_pip_from 3")
 
