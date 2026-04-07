@@ -40,7 +40,9 @@ mmdebstrap:
     - wireless-tools
     - dhcpcd
     # additional POSIXy things we want that aren't in the base image
+    - file
     - less
+    - man-db
     - vim
 
   customize-hooks:
