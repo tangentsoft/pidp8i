@@ -290,6 +290,11 @@ class Simh:
         self._os8_file_re = re.compile(r"(\S+):(\S+)?")
         self._os8_error_match_strings = []
         self._os8_fatal_check = []
+        
+        # Keep track of attached devices.
+        # Dictionary of device name and unit number to image name, for currently attached devices.
+        self._os8_attached = {}
+        
         self.verbose = False
 
         # We keep track of the command context and transition automatically.
@@ -350,6 +355,10 @@ class Simh:
     @property
     def os8_replies_rex(self) -> list[InputRePattern]:
         return self._os8_replies_rex
+    
+    @property
+    def os8_attached(self) -> dict[str, str]:
+        return self._os8_attached
 
     #################### simh pexpect Abstraction layer ##################
     # Ideally these should be the public interface to pexpect
