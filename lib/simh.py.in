@@ -489,7 +489,7 @@ class Simh:
                 print(prefix + ": failure.")
             return False
         reply_ID = results[reply][0]
-        if debug:
+        if debug or results[reply][1] in [pexpect.EOF, pexpect.TIMEOUT]:
             print("test_result: Got reply: " + str(reply))
             self.dbg_before("\tmatch before:")
             self.dbg_buffer("\tmatch buffer:")
