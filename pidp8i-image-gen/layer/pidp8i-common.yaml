@@ -38,7 +38,11 @@ mmdebstrap:
     - wpasupplicant
     - wireless-regdb
     - wireless-tools
-    - dhcpcd
+    - dnsutils
+    - iw
+    - curl
+    - traceroute
+    - mtr
     # additional POSIXy things we want that aren't in the base image
     - file
     - less
