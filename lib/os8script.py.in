@@ -1419,9 +1419,8 @@ class OS8Script:
             )
 
         image = self.simh.os8_attached.get(line, "")   # returns "" if missing
-        # This used to be conditional on self.verbose but there may be overlapping use
-        # of the same image file.
-        print(self.loc_str() + ": unmount: " + line + " from " + image)
+        if self.verbose or self.debug:
+            print(self.loc_str() + ": unmount: " + line + " from " + image)
         reply = self.simh.simh_cmd(detach_comm, debug=self.debug)
         self.simh.simh_test_result(reply, "Prompt", "umount_command")
         self.simh.os8_attached.pop(line, None)         # silent no-op if missing
@@ -1553,9 +1552,9 @@ class OS8Script:
 
         attach_comm = "att " + ro_arg + simh_dev + unit + " " + imagename
 
-        # This used to be conditional on self.verbose but there may be overlapping use
-        # of the same image file.
-        print(self.loc_str() + ": mount: " + attach_comm)
+        if self.verbose or self.debug:
+            print(self.loc_str() + ": mount: " + attach_comm)
+        
         reply = self.simh.simh_cmd(attach_comm)
         self.simh.simh_test_result(reply, "Prompt", "mount_command")
         # Keep track of attached devices.
@@ -1602,7 +1601,7 @@ class OS8Script:
             return "die"
 
         boot_comm = "boot " + line
-        if self.verbose:
+        if self.verbose or self.debug:
             print(self.loc_str() + ": " + boot_comm)
         reply = self.simh.simh_cmd(boot_comm, self.simh.os8_replies_rex)
         # We're in OS/8 now use that tester.

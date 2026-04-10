@@ -392,7 +392,7 @@ class Simh:
     #### child_expect ###################################################
     # Higher level accessor to _child.expect that catches the timeout.
 
-    def child_expect(self, replies: ExpectPattern, timeout: int = 10) -> int:
+    def child_expect(self, replies: ExpectPattern, timeout: int = 20) -> int:
         try:
             reply = self._child.expect(replies, timeout=timeout)
         except pexpect.exceptions.TIMEOUT:
