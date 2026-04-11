@@ -1181,7 +1181,10 @@ class OS8Script:
         if self.debug:
             print("Loc: " + loc + ", old_val: " + old_val + ", new_val: " + new_val)
         self.simh.os8_send_str(loc + "/")
-        self.simh.child.expect(expect_val_str)
+        if self.simh.child_expect(expect_val_str) < 0:
+            print("Timeout or EOF waiting for ODT value at " + self.loc_str())
+            self.simh.os8_ctrl_c("parse_odt timeout")
+            return "err"
 
         if old_val.isdigit():  # We need to check old value
             found_val = self.simh.child_after().strip()
@@ -1218,7 +1221,10 @@ class OS8Script:
         fname = match.group(2)
         expect_futil_file_str = "\n" + fname + r"\s+(?!" + fname + r")?(\S+)(.*)$"
         self.simh.os8_send_line(line)
-        self.simh.child.expect(expect_futil_file_str)
+        if self.simh.child_expect(expect_futil_file_str) < 0:
+            print("Timeout or EOF waiting for FUTIL FILE response at " + self.loc_str())
+            self.simh.os8_ctrl_c(caller="futil_file timeout")
+            return "err"
         result = self.simh.child_after().strip()
         match = _com_split_parse.match(result)
         if match == None:
@@ -1574,11 +1580,17 @@ class OS8Script:
     def boot_command(self, line: str, script_file: Union[None, TextIO]) -> str:
         # First confirm something is attached to boot from.
         ucname = line.upper()
-        boot_replies = [ucname, ucname + r"\s+(.+)\r", "Non-existent device"]
+        boot_replies_rex = [
+            re.compile(ucname + r"\s+(.+)\r"),  # [0] normal status line
+            re.compile(r"Non-existent device"),  # [1] bad device
+        ]
         self.simh.simh_send_line("show " + line)
-        retval = self.simh.child.expect(re.compile(boot_replies[1]))
+        retval = self.simh.child_expect(boot_replies_rex)
         if retval == 1:
             print("Attempt to boot non-existent device: " + line)
+            return "die"
+        elif retval < 0:
+            print("Timeout or EOF checking device: " + line)
             return "die"
         reply_str = self.simh.child_after()
         m = re.match(
@@ -1772,10 +1784,14 @@ class OS8Script:
             )
 
             if ed:  # Got Errors Detected. Count them.
-                self.simh.child.expect(r"\d+")
+                if self.simh.child_expect(r"\d+") < 0:
+                    print("Timeout or EOF waiting for PAL8 error count at " + self.loc_str())
+                    return "die"
                 err_count = int(self.simh.child_after().strip())
             elif lg:
-                self.simh.child.expect(r"\d+")
+                if self.simh.child_expect(r"\d+") < 0:
+                    print("Timeout or EOF waiting for PAL8 link count at " + self.loc_str())
+                    return "die"
                 # link_count = int(self.simh.child_after().strip())
             elif cd:  # Got Command Decoder. Exit with failure.
                 if self.debug:
@@ -2192,7 +2208,9 @@ class OS8Script:
                     return "fail"
                 # To continue, we need to ask pexpect to get that BUILD prompt before
                 # resuming after an error. Ignore everything until we get it.
-                self.simh.child.expect(r"\n\$$")
+                if self.simh.child_expect(r"\n\$$") < 0:
+                    print("Failed to resync to BUILD prompt. Aborting.")
+                    return "die"
 
         print(
             "Warning end of file encountered with no end of BUILD command block at "
@@ -2322,7 +2340,9 @@ class OS8Script:
                     print("\t" + self.simh.os8_replies[reply][0])
                     # To continue, we need to ask pexpect to get that Command Decoder
                     # prompt before resuming after an error. Ignore everything until we get it.
-                    self.simh.child.expect(r"\n\*$")
+                    if self.simh.child_expect(r"\n\*$") < 0:
+                        print("Failed to resync to Command Decoder prompt. Aborting.")
+                        return "die"
         print(
             "Warning end of file encountered at "
             + self.loc_str()

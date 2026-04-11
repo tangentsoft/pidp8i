@@ -399,6 +399,10 @@ class Simh:
             print("pexpect timeout")
             self.dbg_before("\tmatch before:")
             return -1
+        except pexpect.exceptions.EOF:
+            print("pexpect EOF")
+            self.dbg_before("\tmatch before:")
+            return -2
         return reply
 
     #################### Abstract debug print routines for  pexpect ######
@@ -484,7 +488,7 @@ class Simh:
         debug: bool = False,
     ) -> bool:
         # Cover case of utter failure.
-        if reply == -1:
+        if reply < 0:
             if debug or prefix != "":
                 print(prefix + ": failure.")
             return False
@@ -519,12 +523,13 @@ class Simh:
         self.simh_test_result(reply, "Prompt", "esc_to_simh")
         self._context = "simh"
         if debug:
-            print(
-                "esc_to_simh: reply: "
-                + str(reply)
-                + " -> "
-                + self.simh_replies[reply][0]
-            )
+            if reply == -1:
+                print("esc_to_simh: reply: -1 (TIMEOUT)")
+            elif reply == -2:
+                print("esc_to_simh: reply: -2 (EOF)")
+            else:
+                print("esc_to_simh: reply: " + str(reply)
+                    + " -> " + self.simh_replies[reply][0])
             self.dbg_before("\tmatch before:")
             self.dbg_after("\tmatch after:")
         return reply
@@ -570,7 +575,7 @@ class Simh:
             replies = self.simh_replies_rex
         self.simh_send_line(cmd, debug=debug)
         reply = self.child_expect(replies)
-        if reply == -1:
+        if reply < 0:
             print("simh_cmd: was sending:" + cmd)
         if debug:
             print("\tsimh_cmd: Got reply: " + str(reply))
