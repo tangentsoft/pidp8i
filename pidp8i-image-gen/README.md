@@ -94,7 +94,7 @@ pidp8i-image-gen/
 *   Required packages installed on the build host:
 
         $ cd ~/rpi-image-gen
-        $ sudo ./install_deps.sh
+        $ sudo ./install_deps.sh ~/pidp8i/pidp8i-image-gen/depends
 
 is restricted to 64-bit ARM targets.  It is therefore known
 to work with the latest Pi 5 down to the Pi Zero 2 W.
