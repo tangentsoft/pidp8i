@@ -1,60 +1,54 @@
 # pidp8i-image-gen
 
-This directory contains the [rpi-image-gen](https://github.com/raspberrypi/rpi-image-gen)
-configuration and layers for building PiDP-8/I OS images. It replaces the legacy `bosi`
-tool which was used to build images based on Raspberry Pi OS Buster Lite.
+This directory contains the PiDP-8/I specific configuration for
+[`rpi-image-gen`][RIG], the Raspberry Pi Foundation's modern image
+generation tool, plus a few layered-on files for same to ensure that the
+OS boots with a suitable starting configuration.  This lets us build the
+PiDP-8/I OS images on a suitably powerful Raspberry Pi without the need
+for manual SD card manipulation, as was required by the legacy `bosi`
+tool, which was last used to build images based on Raspberry Pi OS
+Buster Lite, long since obsolete.
 
-## Background
+[RIG]: https://github.com/raspberrypi/rpi-image-gen
 
-The original `bosi` tool was a bash script that operated in three stages:
 
-- `do_init` — installed packages and cloned the fossil repository on a live running Pi
-- `do_build` — built the PiDP-8/I software from source on the target hardware
-- `do_prepare` — sanitized the running system before imaging (wiping SSH keys,
-  bash history, etc.)
-- `do_image` — captured the SD card image via `dd` on macOS
-
-This approach required physical access to the target hardware throughout the build
-process, and produced images tied to Raspberry Pi OS Buster Lite (Debian 10), which
-reached end-of-life in 2022.
-
-## Migration to rpi-image-gen
-
-`rpi-image-gen` is the Raspberry Pi Foundation's modern image generation tool. It
-builds complete OS images inside a chroot on a build host (a Pi 5 in our case),
-eliminating the need for a live target system during the build. The finished image
-boots directly into a fully configured state.
+## Concept Map
 
 The `bosi` stages map to rpi-image-gen concepts as follows:
 
-| bosi stage | rpi-image-gen equivalent |
-|---|---|
-| `do_init` (package install) | `mmdebstrap: packages:` in layer YAML |
-| `do_build` (fossil clone + build) | `customize-hooks:` in layer YAML |
-| `do_prepare` (sanitize) | handled automatically by rpi-image-gen |
-| `do_image` (capture SD card) | `rpi-image-gen build` output |
+| bosi stage                        | rpi-image-gen equivalent               |
+|-----------------------------------|----------------------------------------|
+| `do_init` (package install)       | `mmdebstrap: packages:` in layer YAML  |
+| `do_build` (fossil clone + build) | `customize-hooks:` in layer YAML       |
+| `do_prepare` (sanitize)           | handled automatically by rpi-image-gen |
+| `do_image` (capture SD card)      | `rpi-image-gen build` output           |
 
 ## Hardware Support
 
-The original `bosi` tool targeted the Pi Zero (BCM2835, ARMv6). rpi-image-gen does
-not support ARMv6, so the minimum supported target is now the **Pi Zero 2 W**
-(BCM2710, ARMv8 quad-core Cortex-A53). This also retires the NLS (No Long Setup)
-image variant, since the Zero 2 W is fast enough to build the OS/8 RK05 disk images
-from source.
+The original `bosi` tool worked on any Raspberry Pi that could run the
+PiDP-8/I I/O board itself.  Because [`rpi-image-gen`][RIG] does not
+support ARMv6, the minimum supported target is now the **Pi Zero 2 W**
+(BCM2710, ARMv8 quad-core Cortex-A53). This also retires the NLS (No
+Lamp Simulator) image variant, since the Zero 2 W is fast enough to run
+the ILS.  This aligns with developer priorities, who want a sufficiently
+fast build host that the OS/8 RK05 disk images are not painful to
+rebuild.
 
 Supported targets:
 
-| Target | Device layer override |
-|---|---|
+| Target      | Device layer override           |
+|-------------|---------------------------------|
 | Pi Zero 2 W | `IGconf_device_layer=rpizero2w` |
-| Pi 3 | `IGconf_device_layer=rpi3` |
-| Pi 4 | `IGconf_device_layer=rpi4` |
-| Pi 5 | `IGconf_device_layer=rpi5` |
+| Pi 3        | `IGconf_device_layer=rpi3`      |
+| Pi 4        | `IGconf_device_layer=rpi4`      |
+| Pi 5        | `IGconf_device_layer=rpi5`      |
 
-The default device layer is `rpi-generic64-device`, a thin wrapper around
-`rpi-generic64` that declares the `device` provider capability per the recommended
-rpi-image-gen pattern. See `layer/rpi-generic64-device.yaml` and
-[rpi-image-gen issue #202](https://github.com/raspberrypi/rpi-image-gen/issues/202).
+The default device layer is `rpi-generic64-device`, a thin wrapper
+around `rpi-generic64` that declares the `device` provider capability
+per the recommended [`rpi-image-gen`][RIG] pattern. See
+`layer/rpi-generic64-device.yaml` and upstream [issue #202][I202].
+
+[I202]: https://github.com/raspberrypi/rpi-image-gen/issues/202
 
 ## Project Structure
 
@@ -75,34 +69,71 @@ pidp8i-image-gen/
 
 ## Build Host Requirements
 
-- Raspberry Pi 5 running Debian Trixie or Bookworm
 - `rpi-image-gen` cloned to `~/rpi-image-gen`
-- Network access to `tangentsoft.com` (fossil clone during build)
-- This project synced to `~/pidp8i-image-gen` on the build host
+- Fast Raspberry Pi running an OS compatible with same
+- Fossil on the host, and clone access to `tangentsoft.com` during build
+- This directory, opened in a Fossil checkout on the build host.
 
 ## Building
 
-Sync project files to the Pi 5 build host:
+Open a clone of the project onto the build host [the same way][sco] you
+would when working with the PiDP-8/I software tree.
 
-```bash
-rsync -av --delete ~/trunk/pidp8i-image-gen/ pi5:~/pidp8i-image-gen/
-```
+The linked scheme uses a deeper directory structure than on the
+distribution images because we are more likely to need multiple
+checkouts: `~/src/pidp8i/trunk` and so forth.  Here we will presume you
+are working in a `~/src/pidp8i/release` checkout of the release branch,
+preparatory to shipping a new release.
 
 Build the image on the Pi 5:
 
 ```bash
 cd ~/rpi-image-gen
-sudo ./rpi-image-gen build -S ~/pidp8i-image-gen -c pidp8i-trixie.yaml
+sudo ./rpi-image-gen build -c pidp8i-trixie.yaml \
+    -S ~/src/pidp8i/release/pidp8i-image-gen
 ```
 
 To target a specific device:
 
 ```bash
-sudo ./rpi-image-gen build -S ~/pidp8i-image-gen -c pidp8i-trixie.yaml \
+sudo ./rpi-image-gen build \
+  -S ~/pidp8i-image-gen \
+  -c pidp8i-trixie.yaml \
   -- IGconf_device_layer=rpizero2w
 ```
 
 The output image is written to `~/rpi-image-gen/work/deploy-<date>/`.
+
+If `/tmp` on your build box is a `tmpfs`, you may run out of scratch
+space. You can fix it like so:
+
+```bash
+sudo mkdir -m 1777 /media/usb/tmp
+sudo TMPDIR=/media/usb/tmp ./rpi-image-gen build …
+```
+
+When iterating on that build process, you may prefer to maintain a
+parallel clone of the above on a more powerful development system,
+then sync it up to the Pi to test before committing a change:
+
+```bash
+fossil patch push pi5:src/pidp8i/release
+```
+
+[sco]: ../CONTRIBUTING.md#sep-clone-open
+
+## Deploying
+
+On the software deployment host:
+
+```bash
+r=$(date +%F)
+s=pidp8i-trixie.img.zst
+d=$(echo $s | sed -e s/-/-${r}-/ -e s/zst/xz/)
+cd ~/src/tangentsoft.com/trunk
+ssh pi5 "cat rpi-image-gen/work/deploy-${r}/${s}" | zstd -d | xz -9 > dl/${d}
+make synch
+```
 
 ## Notable Implementation Details
 

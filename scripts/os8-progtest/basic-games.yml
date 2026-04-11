@@ -31,7 +31,7 @@
     'name':  ["BUNNY.BA\r", [["READY\r\n$", 'run']]]
     'run':   ["RUN\r", [
               ["^RUN$", 'kick'],
-              [".*NY\r\n\r\nREADY\r\n$", 'quit']
+              ["[ \t]*NY\r\n\r\nREADY\r\n$", 'quit']
              ]
     ]
     'kick':  ["\r", [

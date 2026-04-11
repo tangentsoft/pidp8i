@@ -84,6 +84,9 @@ support in os8-cp. Implemented for command line arguments.
 Future work would be needed to add it for the action plan file.
 * Update to tools/mkrel to stop using "f" alias for fossil.
 bash doesn't obey aliases in non-interactive mode.
+* Improved error reporting from os8script.py library and all 
+tools that use it.
+* Python expect timeout value doubled to 20 seconds.
 
 ### Developer Tooling
 * Python code updated to enforce strict type checking.
@@ -119,6 +122,8 @@ set distinction, and updated copyright.
 * Various README cleanups and improved error messages for common
 user mistakes.
 * Update UW FOCAL documentation: `FTIM` and `FPAL`
+* Added recommendation to stop pidp8i when building on the
+PiDP-8/i hardware.
 
 ### Binary OS Image Build System
 

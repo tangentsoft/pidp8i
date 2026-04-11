@@ -227,6 +227,11 @@ def main():
             print("Deleting scratch_copy: " + filename)
         os.remove(filename)
 
+    if s.os8_attached and (os8.verbose or os8.debug):
+        print("detach all will  now unmount the following devices:")
+        for device, image in s.os8_attached.items():
+            print(f"  {device} -> {image}")
+
     s.simh_cmd("detach all")
 
     s.child.sendline("quit")
