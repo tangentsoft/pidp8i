@@ -168,6 +168,21 @@ Having transferred the distribution file onto your Pi, unpack it with:
 
 ## Configuring, Building and Installing <a id="configuring"></a>
 
+### Before you begin
+
+If you are performing a build on the PiDP-8i hardware, stop any currently
+running pidp8i instance:
+
+    pidp8i stop
+
+Running the pidp8i software and performing a build are both very CPU intensive 
+activities.  Thermal throttling has been observed to outstrip timeout waits
+for completion of actions in the expect scripts that drive the build.
+
+Heat sinks for your Pi are HIGHLY RECOMMENDED.
+
+### The build proper
+
 For a stock build, say:
 
     $ cd ~/pidp8i
