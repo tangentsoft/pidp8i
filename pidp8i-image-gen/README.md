@@ -67,30 +67,49 @@ pidp8i-image-gen/
     └── rpi-generic64-device.yaml    device provider wrapper for rpi-generic64
 ```
 
-## Build Host Requirements
+### Prerequisites
 
-- `rpi-image-gen` cloned to `~/rpi-image-gen`
-- Fast Raspberry Pi running an OS compatible with same
-- Fossil on the host, and clone access to `tangentsoft.com` during build
-- This directory, opened in a Fossil checkout on the build host.
+*   A qualifying Raspberry Pi to use as a build host.  The recommended
+    path is a Pi 4 or 5 running a 64-bit version of Raspberry Pi OS 12
+    or higher.  The hardware can be as old as a Pi 2 or a Pi Zero 2 W,
+    though this will make the build time painfully long.  This will not
+    work on a 32-bit OS.
+
+    Alternatively, `rpi-image-gen` supports QEMU and containerized
+    builds, though these are not formally tested for PiDP-8/I images.
+
+*   A clone of `rpi-image-gen`:
+
+        $ cd ~
+        $ git clone https://github.com/raspberrypi/rpi-image-gen
+
+*   A clone of this project:
+
+        $ cd ~
+        $ sudo apt install fossil
+        $ fossil clone https://tangentsoft.com/pidp8i
+
+    Refinements on this are in our [contribution doc][sco].
+
+*   Required packages installed on the build host:
+
+        $ cd ~/rpi-image-gen
+        $ sudo ./install_deps.sh
+
+is restricted to 64-bit ARM targets.  It is therefore known
+to work with the latest Pi 5 down to the Pi Zero 2 W.
+
+[sco]: ../CONTRIBUTING.md#sep-clone-open
+
 
 ## Building
 
-Open a clone of the project onto the build host [the same way][sco] you
-would when working with the PiDP-8/I software tree.
-
-The linked scheme uses a deeper directory structure than on the
-distribution images because we are more likely to need multiple
-checkouts: `~/src/pidp8i/trunk` and so forth.  Here we will presume you
-are working in a `~/src/pidp8i/release` checkout of the release branch,
-preparatory to shipping a new release.
-
-Build the image on the Pi 5:
+On the Pi 4+ build host:
 
 ```bash
 cd ~/rpi-image-gen
 sudo ./rpi-image-gen build -c pidp8i-trixie.yaml \
-    -S ~/src/pidp8i/release/pidp8i-image-gen
+    -S ~/pidp8i/pidp8i-image-gen
 ```
 
 To target a specific device:
@@ -117,10 +136,8 @@ parallel clone of the above on a more powerful development system,
 then sync it up to the Pi to test before committing a change:
 
 ```bash
-fossil patch push pi5:src/pidp8i/release
+fossil patch push pi5:pidp8i
 ```
-
-[sco]: ../CONTRIBUTING.md#sep-clone-open
 
 ## Deploying
 

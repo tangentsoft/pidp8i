@@ -156,32 +156,12 @@ after tagging it.
 
 The binary OS image is built using [rpi-image-gen][rig] on a Raspberry
 Pi 5 build host running the latest version of the Raspberry Pi OS.  This
-replaces the [legacy `bosi` scheme](#legacy). See
-`tools/pidp8i-image-gen/README.md` for background on the migration.
+replaces the [legacy `bosi` scheme](#legacy).
 
-This process is restricted to 64-bit ARM targets.  It is therefore known
-to work with the latest Pi 5 down to the Pi Zero 2 W.
+See the new [process docs][rig] for details.
 
-### Prerequisites
+[rig]: ../pidp8i-image-gen/README.md
 
-*   A qualifying Raspberry Pi to use as a build host.  We recommend at
-    least a Pi 4 to get decent build speed.  Alternatively,
-    `rpi-image-gen` supports QEMU cross-builds on x86 and containerized
-    builds, though these are not formally tested for PiDP-8/I images.
-
-*   `rpi-image-gen` cloned to `~/rpi-image-gen`:
-
-        $ cd ~
-        $ git clone https://github.com/raspberrypi/rpi-image-gen
-
-*   Required packages installed on the build host:
-
-        $ cd ~/rpi-image-gen
-        $ sudo ./install_deps.sh
-
-### Build the Image
-
-See [](../pidp8i-image-gen/README.md).
 
 ### Test the Image
 
