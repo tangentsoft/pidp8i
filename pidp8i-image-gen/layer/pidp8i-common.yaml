@@ -44,11 +44,10 @@ mmdebstrap:
     - traceroute
     - mtr
     # additional POSIXy things we want that aren't in the base image
-    - man
-    - manpages
     - file
     - less
     - man-db
+    - manpages
     - vim
 
   customize-hooks:
