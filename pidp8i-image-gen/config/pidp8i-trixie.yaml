@@ -47,5 +47,8 @@ image:
   name: pidp8i-trixie            # overrides deb13-arm64-min from trixie-minbase.yaml
   root_part_size: 400%           # overrides 300% — headroom for fossil repo + build artifacts
 
+deploy:  
+  compression: zstd
+  
 layer:
   app: pidp8i-common             # adds our layer on top of trixie-minbase
