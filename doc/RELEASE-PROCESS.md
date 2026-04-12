@@ -160,7 +160,7 @@ replaces the [legacy `bosi` scheme](#legacy).
 
 See the new [process docs][rig] for details.
 
-[rig]: ../pidp8i-image-gen/README.md
+[rig]: ../os-image/README.md
 
 
 ### Test the Image

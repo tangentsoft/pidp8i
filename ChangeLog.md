@@ -1,23 +1,5 @@
 # PiDP-8/I Changes
 
-<a id="planned"></a>
-
-## Under consideration for incorporation into subsequent releases
-
-### Major Features
-
-
-### Bug Fixes
-
-
-### Pie in the Sky
-
-* SIMH PDP-8 Family setups.
-* Play music. See Bernhard's simulator work in  [PDP8-Lovers] PDP-8/E Simulator 2.4 plays music 2/22/22
-* van der Mark simulator work and later OS/8 updates with Vince Slyngstad.
-
-----
-
 <a id="2026-04-13"></a>
 ## Version 2026.04.13 — Not yet released
 
@@ -129,7 +111,7 @@ PiDP-8/i hardware.
 
 * Replaced the legacy `bosi` bash script with a modern
   [rpi-image-gen](https://github.com/raspberrypi/rpi-image-gen)-based
-  build pipeline (`tools/pidp8i-image-gen/`). Images are now built
+  build pipeline (`tools/os-image/`). Images are now built
   entirely inside a chroot on a Raspberry Pi 5 host, eliminating the
   need for a live target system during the build.
 * The new images are based on **Debian Trixie** (64-bit ARM) rather
