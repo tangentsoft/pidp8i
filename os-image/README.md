@@ -63,7 +63,7 @@ pidp8i-image-gen/
 │   └── wpa_supplicant-wlan0.conf    WiFi credentials template — copy to the
 │                                    boot partition and fill in before first boot
 └── layer/
-    ├── pidp8i-common.yaml           main layer: packages, build, install, config
+    ├── common.yaml                  main layer: packages, build, install, config
     └── rpi-generic64-device.yaml    device provider wrapper for rpi-generic64
 ```
 
