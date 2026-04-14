@@ -36,8 +36,8 @@
 
 # Git commit ID and time of the latest version of the SIMH 4 project on
 # GitHub that has been merged into this source base.
-SGCID=c5d1f8c5
-SGCTM=2025-06-29T16:58:05-04:00
+SGCID=7994e0a7ce66321cbb11379e10de9fc1944942d9
+SGCTM=2026-01-08T13:05:22+01:00
 
 # C build flags for the PDP-8 simulator and its PiDP-8/I extensions.
 
