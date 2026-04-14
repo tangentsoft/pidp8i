@@ -1,162 +1,167 @@
 # PiDP-8/I Changes
 
-<a id="2026-04-13"></a>
-## Version 2026.04.13 — Not yet released
+## Version 2026.04.xx
 
-This release rolls up over four years of development since 2021-02-14.
+This release rolls up five years of development!
 
 ### Simulator Core
 
-* Support for inverted Deposit front panel switch. You can install
-the Deposit switch upside-down and it will work just fine.
-* Updated SIMH to the Open SIMH epoch (post-2022) with numerous
-bug fixes and device improvements.
-* Added cycle-accurate timing support.
-* CPU cleanup branch merged (2023-07), simplifying core instruction
-emulation and removing legacy cruft.
-* Fixed a crash in the emulated FPP when using double-precision
-math from FORTRAN IV (contributed by Rick Murphy).
+*   Support for the historically accurate inverted Deposit front
+    panel switch without breaking the upside-down orientation
+    originally designed into the hardware.
+
+*   Updated SIMH to the [Open SIMH] epoch with numerous bug fixes and
+    device improvements.
+
+*   Cycle-accurate timing makes the display more faithful to actual
+    PDP-8/I behavior.
+
+*   CPU cleanup branch merged, simplifying core instruction emulation
+    and removing legacy cruft.
+
+*   Fixed a crash in the emulated FPP when using double-precision
+    math from FORTRAN IV.  (Contributed by Rick Murphy.)
+
+[Open SIMH]: https://opensimh.org/
 
 ### Platform & Hardware Support
 
-* Raspberry Pi 5 is now supported (2024-11).
-* ILS2 interface support added (2022-09).
+*   Added support for the Raspberry Pi 5.
+
+*   Further improvements to the incandescent lamp simulator beyond the
+    indirect effects of cycle-accurate execution.
 
 ### OS/8 Environment & Tools
 
-* Change of default boot environment from v3d to ock (the OS/8 Combined Kit
-run images built from source).
-* Replaced the `use-ock` build option with `runtime` which can be either
-`v3d` or `ock` with `ock` as the default.
-* Merged `clean-os8-packs` branch (2023-03) to improve OS/8 disk
-packaging.
-* Merged `cc8-merge` branch (2022-06) with alternate OS/8
-bootscript and compiler improvements.
-* Fixed `os8-cp` install ordering (2024-02) to ensure it comes
-after `os8-run`.
-* Fixed `SET TTY NO SCOPE` operation under v3f and ock. Page zero
-literals moved in `OS8.PA`, but `SET` had old locations hard coded
-in `KBMTBL`. Source change in ock. Patch in v3f.
-* Rewrite of `LCSYS.BI` and `UCSYS.BI` to avoid breaking
-no-scope rubout support for v3d, v3f, and ock.
-* `os8-cp` Changed to mount system device as a scratch
-image, thereby enabling mutual exclusion when running
-multiple instances. Documented that this means writes
-to `SYS:` and `DSK:` won't persist.
+*   Change of default boot environment from V3D to the OS/8
+    Combined Kit (OCK) run images built from source.  This then
+    required replacement of the `use-ock` build option: the new
+    `runtime` option defaults to `ock` but allows fallback to the
+    legacy `v3d` option.
+
+*   Merged `clean-os8-packs` branch to improve OS/8 disk packaging.
+
+*   Merged `cc8-merge` branch with alternate OS/8 bootscript and
+    compiler improvements.
+
+*   Fixed `os8-cp` install ordering to ensure it comes after `os8-run`.
+
+*   Fixed `SET TTY NO SCOPE` operation under V3F and OCK.  Page zero
+    literals moved in `OS8.PA`, but `SET` had old locations hard
+    coded in `KBMTBL`.
+
+*   Rewrite of `LCSYS.BI` and `UCSYS.BI` to avoid breaking no-scope
+    rubout support for V3D, V3F, and OCK.
+
+*   `os8-cp` mounts system device as a scratch image, enabling mutual
+    exclusion when running multiple instances, as during a parallel
+    build of the OS/8 disk images.  Documented that this means writes
+    to `SYS:` and `DSK:` won't persist.
 
 ### Host Integration & Build System
 
-* Adopted [Black](https://black.readthedocs.io/) for Python style
-consistency. All Python source and examples reformatted.
-* Added a Python style guide and a table of contents to
-`CONTRIBUTING.md`.
-* Converted scripts such as
-`examples/host/class-os8script-demo.py` to `.py.in` form,
-parameterized with `@PYCMD@`.
-* Prerequisites for Mac in README.md have been updated to
-reflect the current Python reality, coping with keeping
-a Python 3.9 baseline on systems that may have installed
-much more recent versions and needing compatibility.
-* Updated `auto.def` and `Makefile.in` to support the above.
-* Improved `systemd` unit files (e.g., `Type=notify` support).
-* `bosi prepare` now regenerates shredded SSH host keys on first
-boot, removing a manual step. (Note that `bosi` is now legacy.)
-* Problem with rebuilding ock fixed. Root cause: Missing -z
-support in os8-cp. Implemented for command line arguments.
-Future work would be needed to add it for the action plan file.
-* Update to tools/mkrel to stop using "f" alias for fossil.
-bash doesn't obey aliases in non-interactive mode.
-* Improved error reporting from os8script.py library and all 
-tools that use it.
-* Python expect timeout value doubled to 20 seconds.
+*   Now requiring Python 3.9 at build time.
+
+*   Improved `systemd` unit files for use on Trixie era host OSes.
+
+*   Split the firstboot scheme into system and `pidp8i` user level
+    parts, properly isolating the requisite rootful parts.
+
+*   Removed dependence of `tools/mkrel` on the `f` shortcut to Fossil.
+    It now uses the full name.
+
+*   Improved error reporting from `os8script.py` library and all
+    tools that use it.
+
+*   Python expect timeout value doubled to 20 seconds to make OS/8
+    image builds more reliable in the face of parallel builds,
+    background tasks taking CPU, and thermal throttling.
+
+[Black]: https://black.readthedocs.io/
 
 ### Developer Tooling
-* Python code updated to enforce strict type checking.
-(from `pyclean` branch, merged 2025-08).
+
+*   Python code updated to enforce strict type checking.
+
+*   Adopted [Black] for Python style consistency.  All Python source
+    and examples reformatted.
+
+*   Added a Python style guide and a table of contents to
+    `CONTRIBUTING.md`.
 
 ### Subsystem Updates
 
-* U/W FOCAL:
-    -   Documentation: We now clarify that `FTIM` and `FPAL` arent supported.
-    -   A work-alike for the lost modules enabling U/W FOCAL to run without
-    EAE hardware has been written, integrated and tested as alternate
-    versions: UWFNOE and UWFTST, the latter allowing run-time comparison
-    of the emulation with the EAE actions.
+*   U/W FOCAL:
 
-* palbart update to 2.16 from Dave Gesswein. Changes since previously deployed version:
-    -   v2.14 07Mar23  DJG  Fixed compile warning about possible buffer overrun.
-    -   v2.15 31Oct23  FPW  Fixed FLTG, patch from Folke Will. FLTG is palbart extension
-        from MACRO-8
-    -   02Jan24  DJG  Added -b to allow code PAL8 accepts but bad practice
-    -   v2.16 28May24  DBA  Added RK8E instructions
+    *   Documented unsupported `FTIM` and `FPAL`.
+
+    *   A work-alike for the lost modules enabling U/W FOCAL to
+        run without EAE hardware has been written, integrated and
+        tested as alternate versions: UWFNOE and UWFTST, the latter
+        allowing run-time comparison of the emulation with the EAE
+        actions.
+
+    *   The U/W FOCAL package was silently depending on the prior
+        state of EAE mode B, making its build order-dependent relative
+        to other packages such as Adventure.
+
+*   Updated `palbart`:
+
+    *   v2.14: Fixed compile warning about possible buffer overrun.
+
+    *   v2.15: Fixed FLTG, a palbart extension from MACRO-8, and
+        added -b to allow code PAL8 accepts, deemed bad practice.
+
+    *   v2.16: Added RK8E instructions.
 
 ### Documentation & Usability
 
-* Updated README.md to provide a better roadmap to getting different tasks done.
-also split out the long config options section to its own doc.
-* Updated Home wiki page to reflect current hardware support,
-legacy status of NLS and single-core images, availability of
-Oscar's pre-built images and build instructions, status of the
-upcoming release, the PDP-8/I front panel vs. PDP-8/e instruction
-set distinction, and updated copyright.
-* Updated Pikchr flowcharts.
-* Fixed broken Markdown links and rendering problems.
-* Various README cleanups and improved error messages for common
-user mistakes.
-* Update UW FOCAL documentation: `FTIM` and `FPAL`
-* Added recommendation to stop pidp8i when building on the
-PiDP-8/i hardware.
+*   Updated `README.md` to provide a better roadmap to getting
+    different tasks done.  Also split out the long config options
+    section to its own doc.
+
+*   Improved error messages for common user mistakes.
+
+*   Assorted cleanups: link fixes, clarity improvements, etc.
 
 ### Binary OS Image Build System
 
-* Replaced the legacy `bosi` bash script with a modern
-  [rpi-image-gen](https://github.com/raspberrypi/rpi-image-gen)-based
-  build pipeline (`tools/os-image/`). Images are now built
-  entirely inside a chroot on a Raspberry Pi 5 host, eliminating the
-  need for a live target system during the build.
-* The new images are based on **Debian Trixie** (64-bit ARM) rather
-  than Raspberry Pi OS Buster Lite (Debian 10, end-of-life 2022).
-* The NLS (No Lamp Simulator) image variant is retired. The Pi Zero 2
-  W — the new minimum supported target — is fast enough to build the
-  OS/8 RK05 disk images from source.
-* The original Pi Zero (BCM2835, ARMv6) is no longer supported by the
-  binary image build process. The legacy `bosi` tool is preserved in
-  `tools/bosi` for anyone who needs ARMv6 images.
-* Binary images now support headless WiFi setup: edit
-  `wpa_supplicant-wlan0.conf` on the boot partition before first boot
-  to pre-configure your network credentials.
-* SSH is enabled and working out of the box. The manual
-  `dpkg-reconfigure openssh-server` step previously required is no
-  longer needed.
-* The default password has changed from to satisfy modern password
-  complexity requirements.
+*   Replaced our home-grown `bosi` scheme with the Raspberry Pi
+    Foundation's superior [`rpi-image-gen`][RIG] system.  Our OS images
+    are now built entirely inside a chroot on a Raspberry Pi 5 host,
+    eliminating the need for a live target system during the build.
+
+*   The new images are based on 64-bit **Debian Trixie** rather
+    than 32-bit Buster, spanning 3 major OS releases.
+
+*   Unified the build so that it works on anything from a Pi 2 class
+    system — including the Pi Zero 2 W — and up:
+
+    *   Dropped support for 32-bit-only Pi boards.  (BCM2835, ARMv6)
+        Old builds remain available for these, as does the historical
+        source code in Fossil.
+
+        (This requirement initially came from adopting [RIG], but
+        we decided to turn a loss into a win by jettisoning other
+        legacies holding us back.)
+
+    *   Retired the legacy No Lamp Simulator (NLS) panel-driving
+        variant now that the minimum supported target is fast enough
+        to run the ILS.
+
+    *   Unified the GPIO handling so that it works on everything.
+
+    Had we not made these changes, would have needed to build a
+    whole pile of binary OS images to cover the likeliest subset
+    of possible combinations.  This would have eaten up much of the
+    efficiency we gained in the [RIG] build process, increased web
+    hosting requirements, and caused a whole bunch of user confusion.
+
+*   Binary images now support headless WiFi and SSH setup.
+
+[RIG]: https://github.com/raspberrypi/rpi-image-gen
 
 
-<a id="2022xxyy"></a>
-## Version 2022.xx.yy — Alas, never happened.
-
-*   The BOSI images now regenerate their shredded SSH server keys on
-    first boot, so it is no longer necessary to manually do this at a
-    console to get `sshd` running.
-
-*   Updated SIMH to 2022-01-06 version, GitHub commit 030a47bdb47.
-    Notable changes since the prior update are:
-
-    -   Improved device conflict warnings.
-    -   Added a diagnostic mode to the real-time clock used by TSS/8.
-    -   The FPP can display its own device number in SIMH command
-        console output.
-    -   Fixed a crash in the emulated FPP when using double-precision
-        math from FORTRAN IV.  Fix by Rick Murphy.
-    -   Fixed a WC memory overwrite bug in the DECtape, DF32 fixed-head
-        disk, and RF08 fixed-head disk simulators.
-    -   Fixed RF/DF and LP decoding
-
-*   The U/W FOCAL package was silently depending on the prior state of
-        EAE mode B, making its build order-dependent relative to other
-        packages such as Adventure.
-
-<a id="20210214"></a>
 ## Version 2021.02.14 — The Quarantine Release
 
 *   Raspberry Pi 4 support.
