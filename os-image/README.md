@@ -1,4 +1,4 @@
-# pidp8i-image-gen
+# os-image
 
 This directory contains the PiDP-8/I specific configuration for
 [`rpi-image-gen`][RIG], the Raspberry Pi Foundation's modern image
@@ -53,17 +53,19 @@ per the recommended [`rpi-image-gen`][RIG] pattern. See
 ## Project Structure
 
 ```
-pidp8i-image-gen/
-├── README.md                        this file
+os-image/
+├── README.md                            this file
 ├── config/
-│   └── pidp8i-trixie.yaml           main build config (Debian Trixie, arm64)
+│   └── pidp8i-trixie.yaml               main build config (Debian Trixie, arm64)
 ├── files/
-│   ├── pidp8i-firstboot.service     systemd user service: runs 'pidp8i install'
-│   │                                on first boot, then reboots
-│   └── wpa_supplicant-wlan0.conf    WiFi credentials template — copy to the
-│                                    boot partition and fill in before first boot
+│   ├── bashrc-password-check.sh         Force password change on first interactive login.
+│   ├── pidp8i-firstboot-system.service  Configures wifi if wpa_supplicant-wlan0.conf present.
+│   ├── pidp8i-firstboot-user .service   runs 'pidp8i install' on first boot, then reboots
+│   └── wpa_supplicant-wlan0.conf        WiFi credentials template — copy to the
+│                                        boot partition and fill in before first boot
 └── layer/
-    ├── common.yaml                  main layer: packages, build, install, config
+    ├── pidp8i-common.yaml.in           main layer: packages, build, install, config
+    |                                   processed by auto.def to pick current branch.
     └── rpi-generic64-device.yaml    device provider wrapper for rpi-generic64
 ```
 
@@ -94,7 +96,7 @@ pidp8i-image-gen/
 *   Required packages installed on the build host:
 
         $ cd ~/rpi-image-gen
-        $ sudo ./install_deps.sh ~/pidp8i/pidp8i-image-gen/depends
+        $ sudo ./install_deps.sh ~/pidp8i/os-image/depends
 
 is restricted to 64-bit ARM targets.  It is therefore known
 to work with the latest Pi 5 down to the Pi Zero 2 W.
@@ -109,14 +111,14 @@ On the Pi 4+ build host:
 ```bash
 cd ~/rpi-image-gen
 sudo ./rpi-image-gen build -c pidp8i-trixie.yaml \
-    -S ~/pidp8i/pidp8i-image-gen
+    -S ~/pidp8i/os-image
 ```
 
 To target a specific device:
 
 ```bash
 sudo ./rpi-image-gen build \
-  -S ~/pidp8i-image-gen \
+  -S ~/os-image \
   -c pidp8i-trixie.yaml \
   -- IGconf_device_layer=rpizero2w
 ```

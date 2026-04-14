@@ -21,6 +21,35 @@ The download contains:
 | `pidp8i-*.img` | the OS image, based on Debian Trixie Lite |
 | `MANIFEST.txt` | SHA-256 hash and file size for the OS image file |
 
+## <a id="enable_ssh"></a>enable_ssh
+
+To prevent your PiDP-8/i from becoming a launchpad for botnets, ssh 
+is disabled by default.  But we make it really easy to turn it on
+if you want it.
+
+After flashing, the SD card's boot partition will appear as a small
+drive on your Mac, Windows, or Linux machine. Create a file named
+`enable_ssh` there.
+
+On a Mac you'd do it like this for an image created with 
+Raspbery Pi Imager:
+
+```
+touch /Volumes/BOOT/enable_ssh
+```
+
+We install a boot-time service that will enable ssh if that file
+is present, or disable it if absent on every reboot.
+
+So you could change your mind by either creating or removing the
+file from the /boot/firmware directory:
+
+```
+sudo touch /boot/firmware/enable_ssh   # Will enable ssh access on next reboot.
+sudo rm /boot/firmware/enable_ssh      # Will disable ssh access on next reboot.
+```
+
+
 ## <a id="wifi"></a>WiFi Setup (Optional)
 
 If you intend to run your PiDP-8/I headless over WiFi, you can pre-configure

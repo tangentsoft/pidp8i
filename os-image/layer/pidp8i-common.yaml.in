@@ -102,14 +102,21 @@ mmdebstrap:
     - touch "$1/var/lib/systemd/linger/pidp8i"
 
     # 'pidp8i install' also can't run in chroot as it needs a live user
-    # session bus. Install a first-boot one-shot service that runs it on
-    # first boot when systemd is fully running, then self-disables.
-    # Service file lives in files/pidp8i-firstboot.service in this project.
+    # session bus. Two first-boot one-shot services handle this:
+    #   - pidp8i-firstboot-user.service (user): runs 'pidp8i install', then
+    #     writes /run/pidp8i-firstboot-done to signal completion.
+    #   - pidp8i-firstboot-system.service (system): moves the wpa_supplicant
+    #     config from /boot/firmware if present, waits for the user service
+    #     sentinel, then reboots.
+    # Both self-disable after running.
     - mkdir -p "$1/home/pidp8i/.config/systemd/user"
-    - cp "${SRCROOT}/files/pidp8i-firstboot.service" "$1/home/pidp8i/.config/systemd/user/pidp8i-firstboot.service"
+    - cp "${SRCROOT}/files/pidp8i-firstboot-user.service" "$1/home/pidp8i/.config/systemd/user/pidp8i-firstboot-user.service"
     - mkdir -p "$1/home/pidp8i/.config/systemd/user/default.target.wants"
-    - ln -sf /home/pidp8i/.config/systemd/user/pidp8i-firstboot.service "$1/home/pidp8i/.config/systemd/user/default.target.wants/pidp8i-firstboot.service"
+    - ln -sf /home/pidp8i/.config/systemd/user/pidp8i-firstboot-user.service "$1/home/pidp8i/.config/systemd/user/default.target.wants/pidp8i-firstboot-user.service"
     - chroot "$1" chown -R pidp8i:pidp8i /home/pidp8i/.config
+    - cp "${SRCROOT}/files/pidp8i-firstboot-system.service" "$1/etc/systemd/system/pidp8i-firstboot-system.service"
+    - mkdir -p "$1/etc/systemd/system/multi-user.target.wants"
+    - ln -sf /etc/systemd/system/pidp8i-firstboot-system.service "$1/etc/systemd/system/multi-user.target.wants/pidp8i-firstboot-system.service"
 
     # ── WiFi configuration ─────────────────────────────────────────────
     # Add wlan0 networkd config so the interface gets DHCP when
@@ -138,7 +145,17 @@ mmdebstrap:
       grep -qF '/opt/pidp8i/share/man' "$1/home/pidp8i/.profile" || \
         echo 'export MANPATH=$MANPATH:/opt/pidp8i/share/man' >> "$1/home/pidp8i/.profile"
 
-    # ── SSH keepalive ──────────────────────────────────────────────────
+    # ── SSH configuration ──────────────────────────────────────────────
+    # SSH is disabled by default. The user enables it by placing an
+    # enable_ssh marker file on the boot partition (/boot/firmware).
+    # pidp8i-ssh-setup.service syncs /etc/ssh/enabled with that marker
+    # on every boot; ssh-condition.conf makes ssh.service conditional on
+    # /etc/ssh/enabled being present.
+    - mkdir -p "$1/etc/systemd/system/ssh.service.d"
+    - printf '[Unit]\nConditionPathExists=/etc/ssh/enabled\n' > "$1/etc/systemd/system/ssh.service.d/condition.conf"
+    - rm -f "$1/etc/ssh/enabled"
+    - cp "${SRCROOT}/files/pidp8i-ssh-setup.service" "$1/etc/systemd/system/pidp8i-ssh-setup.service"
+    - ln -sf /etc/systemd/system/pidp8i-ssh-setup.service "$1/etc/systemd/system/multi-user.target.wants/pidp8i-ssh-setup.service"
     # Prevent idle SSH connections from timing out. The legacy bosi image
     # did not have this problem; this restores equivalent behavior.
     - |
