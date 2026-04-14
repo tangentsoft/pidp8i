@@ -663,7 +663,13 @@ class Simh:
         self.simh_send_line("show " + name)
         if self.child_expect([ucname + r"\s+(.+)\r"]) == -1:
             return []
-        lines = self.child_after().split("\r")
+        header = self.child_after()
+        # Drain remaining output (unit lines) up to the SIMH prompt.
+        # Without this, unit lines stay in the pexpect buffer, causing
+        # parse_show_tape_attached to see no unit data and return {},
+        # and also desynchronizing subsequent child_expect calls.
+        self.child_expect(self.simh_replies_rex)
+        lines = (header + self.child_before()).split("\r")
         return lines
 
     #### parse_show_tape_dev  ############################################
