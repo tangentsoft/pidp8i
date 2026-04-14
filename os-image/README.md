@@ -118,7 +118,7 @@ To target a specific device:
 
 ```bash
 sudo ./rpi-image-gen build \
-  -S ~/os-image \
+  -S ~/pidp8i/os-image \
   -c pidp8i-trixie.yaml \
   -- IGconf_device_layer=rpizero2w
 ```
