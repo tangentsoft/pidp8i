@@ -71,28 +71,37 @@
     initial version of the script `mkos8` which built the OS/8 disk
     images from source tapes.  `mkos8` evolved into `os8-run`.
 
-*   **[Bill Cattey](mailto:bill.cattey@gmail.com)** is the project lead
-    and primary developer of the system that builds the OS/8 media
-    images from source tapes. He first greatly extended the `mkos8`
-    script then replaced it entirely as `os8-run`. He curated the tape
-    collections we ship as `media/.../*.tu56`, created some of those
-    tapes, and more. He has also contributed to other areas of the
-    software project. His contributions are made to the project [as
-    `poetnerd`][pncomm].
-
 *   **[Bill Silver](mailto:bsilver@tidewater.net)** created E8, an
     Emacs-like editor for the PDP-8.  See [its `AUTHORS.md` file][e8au]
     for more info.
 
 *   **[Warren Young](mailto:tangentsoft@gmail.com)** Did everything
     listed in [the change log][cl] that is not attributed to anyone
-    else.
+    else, up through the 2021.02.14 release.
 
     His contributions are made to the project [as `tangent`][wycomm],
     though keep in mind that some of those are commits of external
     contributions made by people who do not have commit rights on our
     software repository. The changelog provides proper attribution for
     these where the checkin comments do not.
+
+*   **[Bill Cattey](mailto:bill.cattey@gmail.com)** took over as
+    project lead and primary developer after the 2021.02.14 release,
+    and so from this point forward, change log entries not otherwise
+    attributed are his work.
+
+    Prior to that point, his magnum opus was creating and refining
+    the system that builds the OS/8 media images from source tapes,
+    allowing us to distribute something more featureful, modern, and
+    stable, in contrast with the canned OS/8 V3D image we'd been
+    distributing since Oscar Vermeulen's original release.  This new
+    scheme extends beyond build-time improvements, giving us a simple
+    package manager and the `os8-cp` facility.
+
+    This effort also involved curation of the tape collections we ship
+    as `media/.../*.tu56`, some of which he created.
+
+    His contributions are made to the project [as `poetnerd`][pncomm].
 
 [advent]: http://www.rickmurphy.net/advent/
 [cl]:     https://tangentsoft.com/pidp8i/doc/trunk/ChangeLog.md
