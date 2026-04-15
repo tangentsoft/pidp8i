@@ -483,7 +483,11 @@ def start_os8(targ_path: str, args: argparse.Namespace) -> OS8Script:
     if args.debug > 0 or args.dry_run:
         print("Perform " + args.command + " on " + targ_path)
 
-    os8.mount_command("rk0 " + targ_path + " required", None)
+    # verify has read-only intent, but OS/8 writes to the boot drive on
+    # startup, so mount in scratch mode to prevent image corruption.
+    # install and uninstall need their writes to persist, so no scratch.
+    scratch = " scratch" if args.command == "verify" else ""
+    os8.mount_command("rk0 " + targ_path + " required" + scratch, None)
     os8.boot_command("rk0", None)
 
     return os8

@@ -3,7 +3,7 @@
 # pidp8i.in - Collection of scriptlets for dealing with the pidp8i
 #   systemd user service and its associated screen manager session.
 #
-# Copyright © 2015-2020 Oscar Vermeulen and Warren Young
+# Copyright © 2015-2026 Oscar Vermeulen and Warren Young
 #
 # Permission is hereby granted, free of charge, to any person obtaining
 # a copy of this software and associated documentation files (the
@@ -120,7 +120,7 @@ then
     export XDG_RUNTIME_DIR=/run/user/$(id -u)
     unitdir=~@INSTUSR@/.local/share/systemd/user
     @INSTALL@ -d $unitdir
-    @INSTALL@ -m 644 @srcdir@/etc/pidp8i.service $unitdir
+    @INSTALL@ -m 644 $prefix/etc/pidp8i.service $unitdir
     $systemctl --user daemon-reload
     $systemctl --user enable pidp8i
 elif test -t 1 -a -x $systemctl

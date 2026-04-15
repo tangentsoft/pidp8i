@@ -7,7 +7,7 @@
 # re-build Makefile from that modified Makefile.in before proceeding to
 # do the "make" operation.
 #
-# Copyright © 2015 by Oscar Vermeulen, © 2016-2021 by Warren Young
+# Copyright © 2015 by Oscar Vermeulen, © 2016-2026 by Warren Young
 #
 # Permission is hereby granted, free of charge, to any person obtaining
 # a copy of this software and associated documentation files (the
@@ -36,8 +36,8 @@
 
 # Git commit ID and time of the latest version of the SIMH 4 project on
 # GitHub that has been merged into this source base.
-SGCID=c5d1f8c5
-SGCTM=2025-06-29T16:58:05-04:00
+SGCID=7994e0a7ce66321cbb11379e10de9fc1944942d9
+SGCTM=2026-01-08T13:05:22+01:00
 
 # C build flags for the PDP-8 simulator and its PiDP-8/I extensions.
 
@@ -406,7 +406,9 @@ PREFIX = @ABSPREFIX@
 # https://www.gnu.org/prep/standards/html_node/DESTDIR.html
 DESTDIR = 
 
-RCFILE := $(PREFIX)/etc/pidp8i.rc
+ETCDIR  := $(PREFIX)/etc
+RCFILE  := pidp8i.rc
+SVCFILE := pidp8i.service
 
 CLTXT = /boot/cmdline.txt
 
@@ -571,8 +573,12 @@ endif
 		    /etc/sudoers.d/099_pidp8i \
 	) || true
 
-	@# Install runtime config file if there isn't one there already.
-	@test -f $(DESTDIR)$(RCFILE) || @INSTALL@ -m 644 -o @INSTUSR@ @srcdir@/etc/pidp8i.rc $(DESTDIR)$(RCFILE)
+	@# Install etc/ stuff not present already.
+	@mkdir -p $(DESTDIR)$(PREFIX)/etc
+	@(for f in $(RCFILE) $(SVCFILE) ; do \
+		test -f $(DESTDIR)$(PREFIX)/etc/$$f || \
+		@INSTALL@ -m 644 -o @INSTUSR@ @srcdir@/etc/$$f $(DESTDIR)$(PREFIX)/etc/$$f ; \
+	done) || true
 
 	@# Add installation bin dir to the non-root user's PATH unless it's
 	@# already in there or we aren't running under sudo.

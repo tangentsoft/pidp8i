@@ -35,7 +35,7 @@
              ]
     ]
     'kick':  ["\r", [
-               [".*NY.*\r\n\r\nREADY\r\n|READY\r\n", 'quit'],
+               ["[ \t]NY.*\r\n\r\nREADY\r\n|READY\r\n", 'quit'],
              ]
     ]
     'quit':  ["\x03", [["\n\\.$", 'success']]]

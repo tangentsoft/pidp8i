@@ -2,7 +2,7 @@
 # auto.def - Configure file for the PiDP-8/I software build system,
 #            based on autosetup.
 #
-# Copyright © 2016-2020 Warren Young
+# Copyright © 2016-2026 Warren Young
 #
 # Permission is hereby granted, free of charge, to any person obtaining
 # a copy of this software and associated documentation files (the
@@ -623,6 +623,13 @@ mklink "$base/examples" "init.h"
 mklink "$base/os8"      "libc.h"
 mklink "$base/os8"      "init.h"
 
+# Get the Fossil branch name for the current checkout, for use by the
+# OS image builder.  We want it to build against this same branch.
+define BRANCH UNKNOWN
+if {![catch {exec fossil branch current 2> /dev/null} bname]} {
+    define BRANCH $bname
+}
+
 # Write outputs.
 #
 # NOTE: If you change the list of files here, change INFILES in
@@ -664,6 +671,7 @@ make-template lib/pidp8i/dirs.py.in
 make-template lib/pidp8i/ips.py.in
 make-template lib/pidp8i/util.py.in
 make-template lib/simh.py.in
+make-template os-image/layer/pidp8i-common.yaml.in
 make-template examples/host/class-os8script-demo.py.in
 make-template bin/os8pkg.in
 make-template tools/os8-progtest.in
