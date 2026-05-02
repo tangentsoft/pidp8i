@@ -133,7 +133,8 @@ OS8RUN          = bin/os8-run
 OS8CP          = bin/os8-cp
 
 OS8SCRIPT      := lib/os8script.py
-OS8RUN_PY_ALL  := $(GENNED_PY) $(OS8SCRIPT) $(SIMH_PY_SRC)
+OS8UTIL        := lib/os8util.py
+OS8RUN_PY_ALL  := $(GENNED_PY) $(OS8SCRIPT) $(OS8UTIL) $(SIMH_PY_SRC)
 OS8RUN_SRCS    := $(OS8RUN) $(OS8RUN_PY_ALL) $(PIDP8I_DIN)
 
 # If you edit this directory list, you should probably also edit

@@ -43,29 +43,12 @@ The architecture of OS/8 makes it impossible to operate with a write-locked
 boot device.  (Many would argue that this is a serious defect, and I agree.
 However this is the reality we are dealing with.)
 
-This means that there really should only be one instance of `os8-cp`
-manipulating a particular bootable image at a time.
+Experience has taught us that it's impossible to ensure there is  only be one
+instance of `os8-cp` manipulating a particular bootable image at a time.
 
-When this tool was used in a Makefile, care had to be taken with dependencies
-so that a parallel make would never run more than a single instance of
-`os8-cp`.
-
-There are a couple ways that this could be dealt with:
-
-* Create a scratch image for the running boot image:  The problem with this
-is that often os8-cp is used in the manipulation of a boot image to be used
-later by others.  A scratch image would carefully throw away any such work.
-
-* Manage a lock file that would be checked at run-time: This would actually work.
-Indeed a lock file with a name based on the path to the boot image would allow
-multiple instances of os8-cp acting on different boot images to run simultaneously.
-The downside is complexity.  Lock files in Python are platform specific, so
-Linux, Windows, BSD, etc platforms might require specific code.  Cleanup of
-the lock file on any kind of abnormal exit would have to be managed.  And
-design of what to do when waiting for the lock.
-
-Ultimately the implementation decision was:  Be careful not to run
-multiple instances os8-cp in parallel against the same boot image file.
+So running os8-cp boots into a scratch copy of the OS8_TOOLTIME image.
+Any copy into SYS: or DSK: is lost.  You must explicitly mount your destination
+filesystem on a different device, if you want the copies to persist.
 
 ## Usage
 
