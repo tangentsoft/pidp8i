@@ -292,7 +292,6 @@ INFILES = \
 	@srcdir@/boot/2.script.in \
 	@srcdir@/boot/3.script.in \
 	@srcdir@/boot/4.script.in \
-	@srcdir@/boot/6.script.in \
 	@srcdir@/boot/7.script.in \
 	@srcdir@/boot/run.script.in \
 	@srcdir@/boot/run-v3f.script.in \
