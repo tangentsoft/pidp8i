@@ -653,7 +653,6 @@ make-template boot/0.script.in
 make-template boot/2.script.in
 make-template boot/3.script.in
 make-template boot/4.script.in
-make-template boot/6.script.in
 make-template boot/7.script.in
 make-template boot/run.script.in
 make-template boot/run-v3f.script.in
