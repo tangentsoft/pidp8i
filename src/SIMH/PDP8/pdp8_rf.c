@@ -1,6 +1,7 @@
 /* pdp8_rf.c: RF08 fixed head disk simulator
 
    Copyright (c) 1993-2021, Robert M Supnik
+                      2026, Steve Tockey
 
    Permission is hereby granted, free of charge, to any person obtaining a
    copy of this software and associated documentation files (the "Software"),
@@ -23,8 +24,9 @@
    used in advertising or otherwise to promote the sale, use or other dealings
    in this Software without prior written authorization from Robert M Supnik.
 
-   rf           RF08 fixed head disk
+   rf           RS08/RF08 fixed head disk
 
+   30-May-26    SRT     Added support for PiDP-8/I data break front panel lights
    21-Apr-21    RMS     Fixed bug if read overwrites WC memory location
    17-Sep-13    RMS     Changed to use central set_bootpc routine
    03-Sep-13    RMS     Added explicit void * cast
@@ -52,6 +54,9 @@
    rf_time      Interword timing, must be non-zero
    rf_burst     Burst mode, if 0, DMA occurs cycle by cycle; otherwise,
                 DMA occurs in a burst
+
+                NOTE: Burst mode is not yet implemented in the PiDP-8/I version!
+
 */
 
 #include "pdp8_defs.h"
@@ -117,6 +122,13 @@ int32 rf_wlk = 0;                                       /* write lock */
 int32 rf_time = 10;                                     /* inter-word time */
 int32 rf_burst = 1;                                     /* burst mode flag */
 int32 rf_stopioe = 1;                                   /* stop on error */
+
+/* move read-write status variables outside of rf_svc() so they persist for PiDP-8/I */
+int32 rf_pa, rf_t, rf_mex;                              /* read-write status */
+int32 rf_in_progress = 0;                               /* flag for read or write in progress */
+int32 rf_wwait = 7;                                     /* 16uSec/word read or written with an */
+                                                        /* average of 2.4uSec/instruction =    */
+                                                        /* 7 instructions/word read or written */
 
 int32 rf60 (int32 IR, int32 AC);
 int32 rf61 (int32 IR, int32 AC);
@@ -299,6 +311,7 @@ RF_INT_UPDATE;
 return AC;
 }
 
+
 /* Unit service
 
    Note that for reads and writes, memory addresses wrap around in the
@@ -307,49 +320,64 @@ return AC;
 
 t_stat rf_svc (UNIT *uptr)
 {
-int32 pa, t, mex;
 int16 *fbuf = (int16 *) uptr->filebuf;
-uint16 wc = 0;
 
-UPDATE_PCELL;                                           /* update photocell */
-if ((uptr->flags & UNIT_BUF) == 0) {                    /* not buf? abort */
-    rf_sta = rf_sta | RFS_NXD;
-    rf_done = 1;
-    RF_INT_UPDATE;                                      /* update int req */
-    return IORETURN (rf_stopioe, SCPE_UNATT);
+if (rf_in_progress == 0) {
+    UPDATE_PCELL;                                       /* update photocell */
+    if ((uptr->flags & UNIT_BUF) == 0) {                /* not buf? abort */
+        rf_sta = rf_sta | RFS_NXD;
+        rf_done = 1;
+        RF_INT_UPDATE;                                  /* update int req */
+        return IORETURN (rf_stopioe, SCPE_UNATT);
+        }
+    rf_mex = GET_MEX (rf_sta);
+    Data_Break = THREE_CYCLE_DATA_BREAK_ACTIVE;         /* PiDP-8/I 1-cycle data break */
+    rf_in_progress = 1;
     }
 
-mex = GET_MEX (rf_sta);
-do {
-    if ((uint32) rf_da >= rf_unit.capac) {              /* disk overflow? */
-        rf_sta = rf_sta | RFS_NXD;
-        break;
-        }
-    wc = M[RF_WC] = (M[RF_WC] + 1) & 07777;             /* incr word count */
-    M[RF_MA] = (M[RF_MA] + 1) & 07777;                  /* incr mem addr */
-    pa = mex | M[RF_MA];                                /* add extension */
-    if (uptr->FUNC == RF_READ) {                        /* read? */
-        if (MEM_ADDR_OK (pa))                           /* if !nxm */
-            M[pa] = fbuf[rf_da];                        /* read word */
-        }
-    else {                                              /* write */
-        t = ((rf_da >> 15) & 030) | ((rf_da >> 14) & 07);
-        if ((rf_wlk >> t) & 1)                          /* write locked? */
-            rf_sta = rf_sta | RFS_WLS;
-        else {                                          /* not locked */
-            fbuf[rf_da] = M[pa];                        /* write word */
-            if (((uint32) rf_da) >= uptr->hwmark)
-                uptr->hwmark = rf_da + 1;
+if (rf_in_progress == 1) {
+    if ((uint32) rf_da < rf_unit.capac) {               /* disk overflow? */
+        M[RF_WC] = (M[RF_WC] + 1) & 07777;              /* no overflow, incr word count */
+        M[RF_MA] = (M[RF_MA] + 1) & 07777;              /* incr mem addr */
+        rf_pa = rf_mex | M[RF_MA];                      /* add extension */
+        if (uptr->FUNC == RF_READ) {                    /* read? */
+            if (MEM_ADDR_OK (rf_pa)) {                  /* if !nxm */
+                M[rf_pa] = fbuf[rf_da];                 /* read word */
+                }
+            }
+        else {                                          /* write */
+            rf_t = ((rf_da >> 15) & 030) | ((rf_da >> 14) & 07);
+            if ((rf_wlk >> rf_t) & 1) {                 /* write locked? */
+                rf_sta = rf_sta | RFS_WLS;
+                }
+            else {                                      /* not locked */
+                fbuf[rf_da] = M[rf_pa];                 /* write word */
+                if (((uint32) rf_da) >= uptr->hwmark) {
+                    uptr->hwmark = rf_da + 1;
+                    }
+                }
+            }
+        rf_da = (rf_da + 1) & 03777777;                 /* incr disk addr */
+//      if ((M[RF_WC] != 0) /* && (rf_burst != 0) */ )    /* brk if wc, no brst */
+        if (M[RF_WC] != 0) {
+            if (Data_Break == NO_DATA_BREAK_ACTIVE) {   /* PiDP-8/I 3-cycle data break */
+                Data_Break = THREE_CYCLE_DATA_BREAK_ACTIVE;
+                }
+            else {
+                Data_Break = NO_DATA_BREAK_ACTIVE;      /* toggle to simulate 50% duty cycle */
+               }
+            sim_activate (uptr, rf_wwait);              /* not done, schedule more */
+            }
+        else {
+            rf_done = 1;                                        /* done */
+            RF_INT_UPDATE;                                      /* update int req */
+            Data_Break = NO_DATA_BREAK_ACTIVE;          /* PiDP-8/I 1-cycle data break */
+            rf_in_progress = 0;
             }
         }
-    rf_da = (rf_da + 1) & 03777777;                     /* incr disk addr */
-    } while ((wc != 0) && (rf_burst != 0));             /* brk if wc, no brst */
-
-if ((wc != 0) && ((rf_sta & RFS_ERR) == 0))             /* more to do? */
-    sim_activate (&rf_unit, rf_time);                   /* sched next */
-else {
-    rf_done = 1;                                        /* done */
-    RF_INT_UPDATE;                                      /* update int req */
+    else {
+        rf_sta = rf_sta | RFS_NXD;                      /* yes, disk overflow */
+        }
     }
 return SCPE_OK;
 }

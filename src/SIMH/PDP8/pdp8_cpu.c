@@ -28,7 +28,7 @@
    Portions copyright © 2015 by Oscar Vermeulen
                       © 2016-2018 by Warren Young
                       © 2021 by HB Eggenstein
-                      © 2021 by Steve Tockey
+                      © 2021-2026 by Steve Tockey
 
    Permission is hereby granted, free of charge, to any person obtaining a
    copy of this software and associated documentation files (the "Software"),
@@ -57,6 +57,7 @@
 
    cpu          central processor
 
+   11-May-26    SRT     Added support for PiDP-8/I data break front panel lights
    21-Oct-21    RMS     Fixed bug in reporting device conflicts (Hans-Bernd Eggenstein)
    07-Sep-17    RMS     Fixed sim_eval declaration in history routine (COVERITY)
    09-Mar-17    RMS     Fixed PCQ_ENTRY for interrupts (COVERITY)
@@ -377,6 +378,7 @@ DEVICE cpu_dev = {
 #define DEFER_state     2
 #define EXECUTE_state   3
 
+uint16 Data_Break;            /* status variable for DMA data break */
 
 t_stat sim_instr (void)
 {
@@ -483,7 +485,7 @@ while (reason == 0) {                                   /* loop until halted */
             // the user to study until the user gives a "cont" command.
             if (pidp8i_gpio) {
                 set_pidp8i_leds (PC, MA, MB, IR, LAC, MQ, IF, DF,
-                    SC, int_req, this_Major_State, Pause);
+                    SC, int_req, this_Major_State, Data_Break, Pause);
 
                 // Also copy SR hardware value to software register in
                 // case the user tries poking at it from the sim> prompt.
@@ -527,7 +529,7 @@ while (reason == 0) {                                   /* loop until halted */
             // IR, but that's what the real hardware does, too.  See
             // https://github.com/simh/simh/issues/386
             set_pidp8i_leds (PC, MA, MB, IR, LAC, MQ, IF, DF, SC,
-                             int_req, this_Major_State, Pause);
+                             int_req, this_Major_State, Data_Break, Pause);
             continue;
 
         case pft_running:
@@ -550,7 +552,7 @@ while (reason == 0) {                                   /* loop until halted */
                 // https://github.com/simh/simh/issues/386
                 cpuRun = 0;
                 set_pidp8i_leds (PC, MA, MB, IR, LAC, MQ, IF, DF, SC,
-                                 int_req, this_Major_State, Pause);
+                                 int_req, this_Major_State, Data_Break, Pause);
                 continue;
                 }
 
@@ -563,6 +565,7 @@ while (reason == 0) {                                   /* loop until halted */
     }
 #endif
 /* ---PiDP end---------------------------------------------------------------------------------------------- */
+
 
     this_Major_State = next_Major_State;
     switch (this_Major_State) {
@@ -1432,7 +1435,7 @@ xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
 
         // We need to update the LED data again.
         set_pidp8i_leds (PC, MA, MB, IR, LAC, MQ, IF, DF, SC,
-                int_req, this_Major_State, Pause);
+                int_req, this_Major_State, Data_Break, Pause);
 
         // Has it been ~1s since we updated our max_skips value?
         time_t now;

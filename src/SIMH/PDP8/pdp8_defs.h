@@ -1,6 +1,7 @@
 /* pdp8_defs.h: PDP-8 simulator definitions
 
    Copyright (c) 1993-2016, Robert M Supnik
+                      2026, Steve Tockey
 
    Permission is hereby granted, free of charge, to any person obtaining a
    copy of this software and associated documentation files (the "Software"),
@@ -23,6 +24,7 @@
    used in advertising or otherwise to promote the sale, use or other dealings
    in this Software without prior written authorization from Robert M Supnik.
 
+   11-May-26    SRT     Added support for PiDP-8/I data break front panel lights
    18-Sep-16    RMS     Added support for 16 additional terminals
    18-Sep-13    RMS     Added set_bootpc prototype
    18-Apr-12    RMS     Removed separate timer for additional terminals;
@@ -248,6 +250,14 @@ typedef struct {
                         (INT_TTI1+INT_TTO1)
 #define INT_PENDING     (INT_ION+INT_NO_CIF_PENDING+INT_NO_ION_PENDING)
 #define INT_UPDATE      ((int_req & ~INT_DEV_ENABLE) | (dev_done & int_enable))
+
+// PiDP-8/i front panel data break lamp
+#ifndef NO_DATA_BREAK_ACTIVE
+#define NO_DATA_BREAK_ACTIVE             0    /* no data break is active right now */
+#define ONE_CYCLE_DATA_BREAK_ACTIVE      1    /* a one-cycle data break is active right now */
+#define THREE_CYCLE_DATA_BREAK_ACTIVE    3    /* a three-cycle data break is active right now */
+#endif
+extern uint16 Data_Break;                     /* make the status variable visible to devices */
 
 /* Function prototypes */
 

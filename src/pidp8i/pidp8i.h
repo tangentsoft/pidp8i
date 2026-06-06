@@ -4,7 +4,7 @@
    Copyright © 2015-2017 by Oscar Vermeulen and Warren Young
 
    Portions copyright © 2021 by HB Eggenstein
-                      © 2021 by Steve Tockey
+                      © 2021-2026 by Steve Tockey
 
    Permission is hereby granted, free of charge, to any person obtaining a
    copy of this software and associated documentation files (the "Software"),
@@ -45,6 +45,15 @@ typedef enum {
     pft_exit            /* exit(ing) SIMH */
 } pidp8i_flow_t;
 
+
+// PiDP-8/i front panel data break lamp
+#ifndef NO_DATA_BREAK_ACTIVE
+#define NO_DATA_BREAK_ACTIVE             0    /* no data break is active right now */
+#define ONE_CYCLE_DATA_BREAK_ACTIVE      1    /* a one-cycle data break is active right now */
+#define THREE_CYCLE_DATA_BREAK_ACTIVE    3    /* a three-cycle data break is active right now */
+#endif
+
+
 extern char *build_pidp8i_scp_cmd (char* cbuf, size_t cbufsize);
 
 extern int32_t get_switch_register (void);
@@ -56,6 +65,6 @@ extern pidp8i_flow_t handle_flow_control_switches (uint16_t* pM, uint16_t memcap
 
 extern void set_pidp8i_leds (uint32_t sPC, uint32_t sMA, uint32_t sMB,
         uint16_t sIR, int32_t sLAC, int32_t sMQ, int32_t sIF, int32_t sDF,
-        int32_t sSC, int32_t int_req, uint16_t Major_State, int Pause);
+        int32_t sSC, int32_t int_req, uint16_t Major_State, uint16_t Data_Break, int Pause);
 
 #endif // !defined(PIDP8I_H)

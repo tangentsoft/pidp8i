@@ -1,6 +1,7 @@
 /* pdp8_dt.c: PDP-8 DECtape simulator
 
    Copyright (c) 1993-2020, Robert M Supnik
+                      2026, Steve Tockey
 
    Permission is hereby granted, free of charge, to any person obtaining a
    copy of this software and associated documentation files (the "Software"),
@@ -23,8 +24,9 @@
    used in advertising or otherwise to promote the sale, use or other dealings
    in this Software without prior written authorization from Robert M Supnik.
 
-   dt           TC08/TU56 DECtape
+   dt           TC08/TU55 DECtape
 
+   30-May-26    SRT     Added support for PiDP-8/I data break front panel lights
    03-May-21    RMS     Fixed bug if read overwrites WC memory location
    01-Jul-20    RMS     Fixed comments in bootstrap (Bernhard Baehr)
    15-Mar-17    RMS     Fixed dt_seterr to clear successor states
@@ -267,6 +269,8 @@
 extern uint16 M[];
 extern int32 int_req;
 extern UNIT cpu_unit;
+
+extern uint16 Data_Break;                               /* for PiDP-8/I front panel display */
 
 int32 dtsa = 0;                                         /* status A */
 int32 dtsb = 0;                                         /* status B */
@@ -808,6 +812,12 @@ switch (fnc) {                                          /* at speed, check fnc *
             dt_substate = 0;
             /* fall through */
         case 0:                                         /* normal read */
+            if (Data_Break == NO_DATA_BREAK_ACTIVE) {   /* PiDP-8/I 3-cycle data break */
+                Data_Break = THREE_CYCLE_DATA_BREAK_ACTIVE;
+                }
+            else {
+                Data_Break = NO_DATA_BREAK_ACTIVE;      /* toggle to simulate 50% duty cycle */
+               }
             M[DT_WC] = (M[DT_WC] + 1) & 07777;          /* incr WC, CA */
             M[DT_CA] = (M[DT_CA] + 1) & 07777;
             if (M[DT_WC] == 0)                          /* wc ovf? */
@@ -826,18 +836,18 @@ switch (fnc) {                                          /* at speed, check fnc *
             else {
                 dt_substate = dt_substate | DTO_SOB;
                 sim_activate (uptr, ((2 * DT_HTLIN) + DT_WSIZE) * dt_ltime);
-                if (((dtsa & DTA_MODE) == 0) || (dt_substate == DTO_WCO))
+                if (((dtsa & DTA_MODE) == 0) || (dt_substate == DTO_WCO)) {
                     dtsb = dtsb | DTB_DTF;              /* set DTF */
+                    Data_Break = NO_DATA_BREAK_ACTIVE;
+                  }
                 }
-            break;                      
-
+            break;
         case DTO_WCO | DTO_SOB:                         /* next block */        
             if (wrd == (dir? 0: DTU_BSIZE (uptr)))      /* end of block? */
                 dt_seterr (uptr, DTB_TIM);              /* timing error */
             else sim_activate (uptr, DT_WSIZE * dt_ltime);
             break;
             }
-
         break;
 
 /* Write has four subcases
@@ -869,6 +879,12 @@ switch (fnc) {                                          /* at speed, check fnc *
             dt_substate = 0;
             /* fall through */
         case 0:                                         /* normal write */
+            if (Data_Break == NO_DATA_BREAK_ACTIVE) {   /* PiDP-8/I 3-cycle data break */
+                Data_Break = THREE_CYCLE_DATA_BREAK_ACTIVE;
+                }
+            else {
+                Data_Break = NO_DATA_BREAK_ACTIVE;      /* toggle to simulate 50% duty cycle */
+               }
             M[DT_WC] = (M[DT_WC] + 1) & 07777;          /* incr WC, CA */
             M[DT_CA] = (M[DT_CA] + 1) & 07777;
             /* fall through */
@@ -889,16 +905,16 @@ switch (fnc) {                                          /* at speed, check fnc *
             else {
                 dt_substate = dt_substate | DTO_SOB;
                 sim_activate (uptr, ((2 * DT_HTLIN) + DT_WSIZE) * dt_ltime);
-                if (((dtsa & DTA_MODE) == 0) || (M[DT_WC] == 0))
+                if (((dtsa & DTA_MODE) == 0) || (M[DT_WC] == 0)) {
                     dtsb = dtsb | DTB_DTF;              /* set DTF */
+                    Data_Break = NO_DATA_BREAK_ACTIVE;
+                  }
                 }
             break;                      
-
         case DTO_WCO | DTO_SOB:                         /* all done */
             dt_schedez (uptr, dir);                     /* sched end zone */
             break;
             }
-
         break;
 
 /* Read all has two subcases
@@ -916,6 +932,12 @@ switch (fnc) {                                          /* at speed, check fnc *
                 return SCPE_OK;
                 }
             relpos = DT_LIN2OF (uptr->pos, uptr);       /* cur pos in blk */
+            if (Data_Break == NO_DATA_BREAK_ACTIVE) {   /* PiDP-8/I 3-cycle data break */
+                Data_Break = THREE_CYCLE_DATA_BREAK_ACTIVE;
+                }
+            else {
+                Data_Break = NO_DATA_BREAK_ACTIVE;      /* toggle to simulate 50% duty cycle */
+               }
             M[DT_WC] = (M[DT_WC] + 1) & 07777;          /* incr WC, CA */
             M[DT_CA] = (M[DT_CA] + 1) & 07777;
             if (M[DT_WC] == 0)
@@ -933,15 +955,15 @@ switch (fnc) {                                          /* at speed, check fnc *
             sim_activate (uptr, DT_WSIZE * dt_ltime);
             if (MEM_ADDR_OK (ma))                       /* mem addr legal? */
                 M[ma] = dat;
-            if (((dtsa & DTA_MODE) == 0) || (dt_substate == DTO_WCO))
+            if (((dtsa & DTA_MODE) == 0) || (dt_substate == DTO_WCO)) {
                 dtsb = dtsb | DTB_DTF;                  /* set DTF */
+                Data_Break = NO_DATA_BREAK_ACTIVE;
+            }
             break;
-
         case DTO_WCO: case DTO_WCO | DTO_SOB:           /* all done */
             dt_schedez (uptr, dir);                     /* sched end zone */
             break;
             }                                           /* end case substate */
-
         break;
 
 /* Write all has two subcases
@@ -959,6 +981,12 @@ switch (fnc) {                                          /* at speed, check fnc *
                 return SCPE_OK;
                 }
             relpos = DT_LIN2OF (uptr->pos, uptr);       /* cur pos in blk */
+            if (Data_Break == NO_DATA_BREAK_ACTIVE) {   /* PiDP-8/I 3-cycle data break */
+                Data_Break = THREE_CYCLE_DATA_BREAK_ACTIVE;
+                }
+            else {
+                Data_Break = NO_DATA_BREAK_ACTIVE;      /* toggle to simulate 50% duty cycle */
+               }
             M[DT_WC] = (M[DT_WC] + 1) & 07777;          /* incr WC, CA */
             M[DT_CA] = (M[DT_CA] + 1) & 07777;
             ma = DTB_GETMEX (dtsb) | M[DT_CA];          /* get mem addr */
@@ -977,8 +1005,10 @@ switch (fnc) {                                          /* at speed, check fnc *
             sim_activate (uptr, DT_WSIZE * dt_ltime);
             if (M[DT_WC] == 0)
                 dt_substate = DTO_WCO;
-            if (((dtsa & DTA_MODE) == 0) || (M[DT_WC] == 0))
+            if (((dtsa & DTA_MODE) == 0) || (M[DT_WC] == 0)) {
                 dtsb = dtsb | DTB_DTF;                  /* set DTF */
+                Data_Break = NO_DATA_BREAK_ACTIVE;
+            }
             break;
 
         case DTO_WCO: case DTO_WCO | DTO_SOB:           /* all done */

@@ -4,7 +4,7 @@
              © 2017 by Ian Schofield,
              © 2016-2018 by Warren Young,
              © 2021 by HB Eggenstein,
-             © 2021 by Steve Tockey
+             © 2021-2026 by Steve Tockey
 
    Permission is hereby granted, free of charge, to any person obtaining a
    copy of this software and associated documentation files (the "Software"),
@@ -329,7 +329,7 @@ size_t get_pidp8i_initial_max_skips (size_t updates_per_sec)
 
 void set_pidp8i_leds (uint32_t sPC, uint32_t sMA, uint32_t sMB,
     uint16_t sIR, int32_t sLAC, int32_t sMQ, int32_t sIF, int32_t sDF,
-    int32_t sSC, int32_t int_req, uint16_t this_Major_State, int Pause)
+    int32_t sSC, int32_t int_req, uint16_t this_Major_State, uint16_t Data_Break, int Pause)
 {
     // Bump the memory cycle (major state) count.
     //
@@ -380,6 +380,15 @@ void set_pidp8i_leds (uint32_t sPC, uint32_t sMA, uint32_t sMB,
         case 00001: set_pidp8i_led (pd, 5,  3); break; // Fetch
         case 00002: set_pidp8i_led (pd, 5,  1); break; // Defer
         case 00003: set_pidp8i_led (pd, 5,  2); break; // Execute
+    }
+
+    // Row 5c and 6c: Data Break
+    if (Data_Break > NO_DATA_BREAK_ACTIVE) {
+        set_pidp8i_led (pd, 6, 10);    // at least 1-cycle data break is active
+    }
+    if (Data_Break > ONE_CYCLE_DATA_BREAK_ACTIVE) {
+        set_pidp8i_led (pd, 5,  0);    // 3-cycle data break is active
+        set_pidp8i_led (pd, 6, 11);
     }
 
     // Row 6a: Remaining LEDs in upper right block

@@ -1,6 +1,7 @@
 /* pdp8_rk.c: RK8E cartridge disk simulator
 
    Copyright (c) 1993-2013, Robert M Supnik
+                      2026, Steve Tockey
 
    Permission is hereby granted, free of charge, to any person obtaining a
    copy of this software and associated documentation files (the "Software"),
@@ -25,6 +26,7 @@
 
    rk           RK8E/RK05 cartridge disk
 
+   30-May-26    SRT     Enabled one cycle Data Break lamp for PiDP-8/I
    17-Sep-13    RMS     Changed to use central set_bootpc routine
    18-Mar-13    RMS     Raised RK_MIN so that RKLFMT will work (Mark Pizzolato)
    25-Apr-03    RMS     Revised for extended file support
@@ -135,6 +137,11 @@ int32 rk_da = 0;                                        /* disk address */
 int32 rk_ma = 0;                                        /* memory address */
 int32 rk_swait = 10, rk_rwait = 10;                     /* seek, rotate wait */
 int32 rk_stopioe = 1;                                   /* stop on error */
+
+/* move read-write status variables outside of rk_svc() so they persist for PiDP-8/I */
+int32 err, wc, awc, last_awc, swc, pa, da;              /* read-write status */
+int32 in_progress = 0;                                  /* flag for read or write in progress */
+int32 rk_wwait = 4;                                     /* per word read or written wait */
 
 int32 rk (int32 IR, int32 AC);
 t_stat rk_svc (UNIT *uptr);
@@ -343,7 +350,6 @@ return;
 static uint16 fill[RK_NUMWD/2] = { 0 };
 t_stat rk_svc (UNIT *uptr)
 {
-int32 err, wc, wc1, awc, swc, pa, da;
 UNIT *seluptr;
 
 if (uptr->FUNC == RKC_SEEK) {                           /* seek? */
@@ -351,6 +357,7 @@ if (uptr->FUNC == RKC_SEEK) {                           /* seek? */
     if ((uptr == seluptr) && ((rk_cmd & RKC_SKDN) != 0)) {
         rk_sta = rk_sta | RKS_DONE;
         RK_INT_UPDATE;
+        in_progress = 0;
         }
     return SCPE_OK;
     }
@@ -359,6 +366,7 @@ if ((uptr->flags & UNIT_ATT) == 0) {                    /* not att? abort */
     rk_sta = rk_sta | RKS_DONE | RKS_NRDY | RKS_STAT;
     rk_busy = 0;
     RK_INT_UPDATE;
+    in_progress = 0;
     return IORETURN (rk_stopioe, SCPE_UNATT);
     }
 
@@ -366,48 +374,96 @@ if ((uptr->FUNC == RKC_WRITE) && (uptr->flags & (UNIT_HWLK|UNIT_SWLK))) {
     rk_sta = rk_sta | RKS_DONE | RKS_WLK;               /* write and locked? */
     rk_busy = 0;
     RK_INT_UPDATE;
+    in_progress = 0;
     return SCPE_OK;
     }
 
-pa = GET_MEX (rk_cmd) | rk_ma;                          /* phys address */
-da = GET_DA (rk_cmd, rk_da) * RK_NUMWD * sizeof (int16);/* disk address */
-swc = wc = (rk_cmd & RKC_HALF)? RK_NUMWD / 2: RK_NUMWD; /* get transfer size */
-if ((wc1 = ((rk_ma + wc) - 010000)) > 0)                /* if wrap, limit */
-    wc = wc - wc1;
-err = fseek (uptr->fileref, da, SEEK_SET);              /* locate sector */
+if ( in_progress == 0 ) {
+    /* no read or write already in progress, set up the transfer */
+    pa = GET_MEX (rk_cmd) | rk_ma;                      /* phys address */
+    da = GET_DA (rk_cmd, rk_da) * RK_NUMWD * sizeof (int16);/* disk address */
+    swc = wc = last_awc = (rk_cmd & RKC_HALF)? RK_NUMWD / 2: RK_NUMWD; /* get transfer size */
+    err = fseek (uptr->fileref, da, SEEK_SET);          /* locate sector */
+    if (err == 0) {
+        Data_Break = ONE_CYCLE_DATA_BREAK_ACTIVE;       /* PiDP-8/I 1-cycle data break */
+        in_progress = 1;                                /* set transfer now in progress */
+        }
+    }
 
 if ((uptr->FUNC == RKC_READ) && (err == 0) && MEM_ADDR_OK (pa)) { /* read? */
-    awc = fxread (&M[pa], sizeof (int16), wc, uptr->fileref);
-    for ( ; awc < wc; awc++)                            /* fill if eof */
-        M[pa + awc] = 0;
+    // TBD!!!!! awc = fxread (&M[pa], sizeof (int16), 1, uptr->fileref);
+    fxread (&M[pa], sizeof (int16), 1, uptr->fileref);
+    // fprintf (sim_deb, "\n>>M[ %o ] = %o   wc=%o   awc=%o", pa, M[pa], wc, awc);
     err = ferror (uptr->fileref);
-    if ((wc1 > 0) && (err == 0))  {                     /* field wraparound? */
-        pa = pa & 070000;                               /* wrap phys addr */
-        awc = fxread (&M[pa], sizeof (int16), wc1, uptr->fileref);
-        for ( ; awc < wc1; awc++)                       /* fill if eof */
-            M[pa + awc] = 0;
-        err = ferror (uptr->fileref);
+    if (err == 0) {
+        if ((pa & 007777) != 007777)
+            pa++;                                       /* increment phys addr */
+        else
+            pa = pa & 070000;                           /* wrap to keep in same field */
+        wc--;                                           /* decrement word count */
+        // TBD!!!!! if ((wc > 0) && (awc < last_awc) ) {
+        // TBD!!!!!    last_awc = awc;
+        if (wc > 0) {
+            if (Data_Break == NO_DATA_BREAK_ACTIVE) {   /* PiDP-8/I 1-cycle data break */
+                Data_Break = ONE_CYCLE_DATA_BREAK_ACTIVE;
+                }
+            else {
+                Data_Break = NO_DATA_BREAK_ACTIVE;      /* toggle to simulate 50% duty cycle */
+               }
+            sim_activate (uptr, rk_wwait);              /* not full xfer, schedule more */
+            }
+        else {
+            for ( ; awc < wc; awc++)                    /* READ done, fill if eof */
+                M[pa + awc] = 0;
+            Data_Break = NO_DATA_BREAK_ACTIVE;          /* clear PiDP-8/I 1-cycle data break */
+            in_progress = 0;                            /* set transfer complete */
+            }
+        }
+    else {
+        Data_Break = NO_DATA_BREAK_ACTIVE;              /* file io fail, clear data break */
+        in_progress = 0;                                /* set transfer complete */
         }
     }
 
 if ((uptr->FUNC == RKC_WRITE) && (err == 0)) {          /* write? */
-    fxwrite (&M[pa], sizeof (int16), wc, uptr->fileref);
+    fxwrite (&M[pa], sizeof (int16), 1, uptr->fileref);
     err = ferror (uptr->fileref);
-    if ((wc1 > 0) && (err == 0)) {                      /* field wraparound? */
-        pa = pa & 070000;                               /* wrap phys addr */
-        fxwrite (&M[pa], sizeof (int16), wc1, uptr->fileref);
-        err = ferror (uptr->fileref);
+    if (err == 0) {
+        if ((pa & 007777) != 007777)
+            pa++;                                       /* increment phys addr */
+        else
+            pa = pa & 070000;                           /* wrap to keep in same field */
+        wc--;                                           /* decrement word count */
+        if (wc > 0) {
+            if (Data_Break == NO_DATA_BREAK_ACTIVE) {   /* PiDP-8/I 1-cycle data break */
+                Data_Break = ONE_CYCLE_DATA_BREAK_ACTIVE;
+                }
+            else {
+                Data_Break = NO_DATA_BREAK_ACTIVE;      /* toggle to simulate 50% duty cycle */
+               }
+            sim_activate (uptr, rk_wwait);              /* not full transfer, schedule more */
+            }
+        else {
+            if ((rk_cmd & RKC_HALF) && (err == 0)) {    /* fill half sector */
+                fxwrite (fill, sizeof (int16), RK_NUMWD/2, uptr->fileref);
+                err = ferror (uptr->fileref);
+                }
+            Data_Break = NO_DATA_BREAK_ACTIVE;          /* clear PiDP-8/I 1-cycle data break */
+            in_progress = 0;                            /* set transfer complete */
+            }
         }
-    if ((rk_cmd & RKC_HALF) && (err == 0)) {            /* fill half sector */
-        fxwrite (fill, sizeof (int16), RK_NUMWD/2, uptr->fileref);
-        err = ferror (uptr->fileref);
+    else {
+        Data_Break = NO_DATA_BREAK_ACTIVE;              /* file io fail, clear data break */
+        in_progress = 0;                                /* set transfer complete */
         }
     }
 
-rk_ma = (rk_ma + swc) & 07777;                          /* incr mem addr reg */
-rk_sta = rk_sta | RKS_DONE;                             /* set done */
-rk_busy = 0;
-RK_INT_UPDATE;
+if ( (in_progress == 0) && (err == 0) ) {
+    rk_ma = (rk_ma + swc) & 07777;                      /* update mem addr reg */
+    rk_sta = rk_sta | RKS_DONE;                         /* set done */
+    rk_busy = 0;
+    RK_INT_UPDATE;
+    }
 
 if (err != 0) {
     sim_perror ("RK I/O error");
