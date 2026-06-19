@@ -106,7 +106,8 @@ cp -r "$OLD_WORKTREE/src/core"          "$OUR_STAGING/core"
 cp -r "$OLD_WORKTREE/src/runtime"       "$OUR_STAGING/runtime"
 cp -r "$OLD_WORKTREE/src/lib"           "$OUR_STAGING/lib"
 cp -r "$OLD_WORKTREE/src/include"       "$OUR_STAGING/include"
-cp -r "$OLD_WORKTREE/simulators/PDP8"   "$OUR_STAGING/PDP8"
+mkdir -p "$OUR_STAGING/simulators"
+cp -r "$OLD_WORKTREE/simulators/PDP8"   "$OUR_STAGING/simulators/PDP8"
 rm -f "$OUR_STAGING/core/zimh_version.h"
 git -C "$CURR_ZIMH_DIR" worktree remove "$OLD_WORKTREE"
 
@@ -131,7 +132,7 @@ cp -r "$CURR_ZIMH_DIR/src/core/."           "$SRCSUBDIR/core/"
 cp -r "$CURR_ZIMH_DIR/src/runtime/."        "$SRCSUBDIR/runtime/"
 cp -r "$CURR_ZIMH_DIR/src/lib/."            "$SRCSUBDIR/lib/"
 cp -r "$CURR_ZIMH_DIR/src/include/."        "$SRCSUBDIR/include/"
-cp -r "$CURR_ZIMH_DIR/simulators/PDP8/."    "$SRCSUBDIR/PDP8/"
+cp -r "$CURR_ZIMH_DIR/simulators/PDP8/."    "$SRCSUBDIR/simulators/PDP8/"
 rm -f "$SRCSUBDIR/core/zimh_version.h"
 
 # Apply our pidp8i patch to the candidate.

@@ -69,9 +69,7 @@ zimh is a **hard fork** of SIMH with a substantially different layout:
 
 We restructured our `src/SIMH/` to **mirror zimh's source layout**. The
 table shows the correspondence between our local paths and zimh's paths in
-its own repository. The PDP-8 device files stayed at `src/SIMH/PDP8/` —
-the same location as before; the new subdirectory structure applies only to
-the simulator framework (core, runtime, lib, include).
+its own repository.
 
 | Our path (local) | Corresponding zimh path |
 |---|---|
@@ -79,11 +77,11 @@ the simulator framework (core, runtime, lib, include).
 | `src/SIMH/runtime/` | `src/runtime/` |
 | `src/SIMH/lib/` | `src/lib/` |
 | `src/SIMH/include/` | `src/include/` |
-| `src/SIMH/PDP8/` | `simulators/PDP8/` (unchanged path in our tree) |
+| `src/SIMH/simulators/PDP8/` | `simulators/PDP8/` |
 
-This structural mirroring is the key that makes future `tools/zimh-update`
-runs straightforward: our layout matches zimh's, so filename continuity is
-preserved for the patch/reapply machinery.
+This structural mirroring makes future `tools/zimh-update` runs
+straightforward: our layout matches zimh's exactly, so filename continuity
+is preserved for the patch/reapply machinery.
 
 ### Files NOT brought in from zimh
 
@@ -299,7 +297,7 @@ Each invocation: reverts `src/SIMH/`, checks out the bisect candidate from
 
 This is what `Makefile.in`'s `SIM_OBJS` compiles (mapped to our paths):
 
-**PDP-8 device files** (`src/SIMH/PDP8/` ↔ zimh `simulators/PDP8/`):
+**PDP-8 device files** (`src/SIMH/simulators/PDP8/` ↔ zimh `simulators/PDP8/`):
 `pdp8_{clk,cpu,ct,df,dt,fpp,lp,mt,pt,rf,rk,rl,rx,sys,td,tsc,tt,ttx}.c`
 
 **Simulator core** (`src/SIMH/core/` ↔ zimh `src/core/`):

@@ -309,7 +309,7 @@ msg-result "Lowercase handling set to '$lv' mode."
 define OS8_OPTS $os8_opts
 if {![file exists "lib/pidp8i"]} { file mkdir "lib/pidp8i" }
 if {![file exists "obj/pidp8i"]} { file mkdir "obj/pidp8i" }
-foreach dir {obj/SIMH obj/SIMH/core obj/SIMH/runtime obj/SIMH/lib obj/SIMH/PDP8} {
+foreach dir {obj/SIMH obj/SIMH/core obj/SIMH/runtime obj/SIMH/lib obj/SIMH/simulators/PDP8} {
     if {![file exists $dir]} { file mkdir $dir }
 }
 write-if-changed "lib/pidp8i/os8opts.py" $os
@@ -613,7 +613,7 @@ set status [catch {
             src/SIMH/core \
             src/SIMH/runtime \
             src/SIMH/lib \
-            src/SIMH/PDP8
+            src/SIMH/simulators/PDP8
 } result]
 if {$status == 0} {
     msg-result $result
@@ -704,7 +704,7 @@ make-template src/cc8/os8/Makefile.in
 make-template src/pidp8i/gpio-common.c.in
 make-template src/pidp8i/main.c.in
 make-template src/SIMH/Makefile.in
-make-template src/SIMH/PDP8/Makefile.in
+make-template src/SIMH/simulators/PDP8/Makefile.in
 make-template tools/simh-bisect.in
 make-template tools/simh-update.in
 make-template tools/zimh-bisect.in

@@ -57,7 +57,7 @@ SIM_CFLAGS := @CFLAGS@ @BUILDMODE@ \
 	-I @srcdir@/src/SIMH/include \
 	-I @srcdir@/src/SIMH/runtime \
 	-I @srcdir@/src/SIMH/lib \
-	-I @srcdir@/src/SIMH/PDP8 \
+	-I @srcdir@/src/SIMH/simulators/PDP8 \
 	$(shell pkg-config --cflags libpcre2-8 2>/dev/null) \
 	$(BUILD_PIDP8I_CFLAGS)
 
@@ -74,7 +74,7 @@ SIMH_CFLAGS        = $(SIM_CFLAGS)
 SIMH_CORE_CFLAGS   = $(SIM_CFLAGS)
 SIMH_RUNTIME_CFLAGS = $(SIM_CFLAGS)
 SIMH_LIB_CFLAGS    = $(SIM_CFLAGS)
-SIMH_PDP8_CFLAGS   = $(SIM_CFLAGS)
+SIMH_SIMULATORS_PDP8_CFLAGS = $(SIM_CFLAGS)
 
 # Greatly stripped-down build options for the cc8 cross-compiler
 # primarily because it's K&R C.  Building under SIM_CFLAGS spews
@@ -161,30 +161,30 @@ BUILDDIRS := \
 	obj/SIMH/core \
 	obj/SIMH/runtime \
 	obj/SIMH/lib \
-	obj/SIMH/PDP8
+	obj/SIMH/simulators/PDP8
 
 INSTDIRS := bin etc lib/pidp8i libexec \
 	share/boot share/include share/man/man1 share/media/os8 share/save
 
 SIM_OBJS := \
-	obj/SIMH/PDP8/pdp8_clk.o \
-	obj/SIMH/PDP8/pdp8_cpu.o \
-	obj/SIMH/PDP8/pdp8_ct.o \
-	obj/SIMH/PDP8/pdp8_df.o \
-	obj/SIMH/PDP8/pdp8_dt.o \
-	obj/SIMH/PDP8/pdp8_fpp.o \
-	obj/SIMH/PDP8/pdp8_lp.o \
-	obj/SIMH/PDP8/pdp8_mt.o \
-	obj/SIMH/PDP8/pdp8_pt.o \
-	obj/SIMH/PDP8/pdp8_rf.o \
-	obj/SIMH/PDP8/pdp8_rk.o \
-	obj/SIMH/PDP8/pdp8_rl.o \
-	obj/SIMH/PDP8/pdp8_rx.o \
-	obj/SIMH/PDP8/pdp8_sys.o \
-	obj/SIMH/PDP8/pdp8_td.o \
-	obj/SIMH/PDP8/pdp8_tsc.o \
-	obj/SIMH/PDP8/pdp8_tt.o \
-	obj/SIMH/PDP8/pdp8_ttx.o \
+	obj/SIMH/simulators/PDP8/pdp8_clk.o \
+	obj/SIMH/simulators/PDP8/pdp8_cpu.o \
+	obj/SIMH/simulators/PDP8/pdp8_ct.o \
+	obj/SIMH/simulators/PDP8/pdp8_df.o \
+	obj/SIMH/simulators/PDP8/pdp8_dt.o \
+	obj/SIMH/simulators/PDP8/pdp8_fpp.o \
+	obj/SIMH/simulators/PDP8/pdp8_lp.o \
+	obj/SIMH/simulators/PDP8/pdp8_mt.o \
+	obj/SIMH/simulators/PDP8/pdp8_pt.o \
+	obj/SIMH/simulators/PDP8/pdp8_rf.o \
+	obj/SIMH/simulators/PDP8/pdp8_rk.o \
+	obj/SIMH/simulators/PDP8/pdp8_rl.o \
+	obj/SIMH/simulators/PDP8/pdp8_rx.o \
+	obj/SIMH/simulators/PDP8/pdp8_sys.o \
+	obj/SIMH/simulators/PDP8/pdp8_td.o \
+	obj/SIMH/simulators/PDP8/pdp8_tsc.o \
+	obj/SIMH/simulators/PDP8/pdp8_tt.o \
+	obj/SIMH/simulators/PDP8/pdp8_ttx.o \
 	obj/SIMH/core/main.o \
 	obj/SIMH/core/scp.o \
 	obj/SIMH/core/scp_breakpoint.o \

@@ -50,7 +50,7 @@ OLD_COMMIT=$(grep ^ZIMH_COMMIT "@srcdir@"/Makefile.in | cut -f2 -d=)
 #   src/SIMH/runtime/ <->  zimh src/runtime/
 #   src/SIMH/lib/     <->  zimh src/lib/
 #   src/SIMH/include/ <->  zimh src/include/
-#   src/SIMH/PDP8/    <->  zimh simulators/PDP8/
+#   src/SIMH/simulators/PDP8/    <->  zimh simulators/PDP8/
 
 # If we don't have the Git worktree sub-command, bail early.
 if ! git help worktree &> /dev/null
@@ -162,7 +162,8 @@ cp -r "$OLD_WORKTREE/src/core"          "$OUR_STAGING/core"
 cp -r "$OLD_WORKTREE/src/runtime"       "$OUR_STAGING/runtime"
 cp -r "$OLD_WORKTREE/src/lib"           "$OUR_STAGING/lib"
 cp -r "$OLD_WORKTREE/src/include"       "$OUR_STAGING/include"
-cp -r "$OLD_WORKTREE/simulators/PDP8"   "$OUR_STAGING/PDP8"
+mkdir -p "$OUR_STAGING/simulators"
+cp -r "$OLD_WORKTREE/simulators/PDP8"   "$OUR_STAGING/simulators/PDP8"
 
 # zimh_version.h is cmake-generated (not in zimh's src/core/ directly);
 # remove it from staging so it doesn't produce a spurious diff hunk.
@@ -193,7 +194,7 @@ cp -r "$CURR_ZIMH_DIR/src/core/."           "$SRCSUBDIR/core/"
 cp -r "$CURR_ZIMH_DIR/src/runtime/."        "$SRCSUBDIR/runtime/"
 cp -r "$CURR_ZIMH_DIR/src/lib/."            "$SRCSUBDIR/lib/"
 cp -r "$CURR_ZIMH_DIR/src/include/."        "$SRCSUBDIR/include/"
-cp -r "$CURR_ZIMH_DIR/simulators/PDP8/."    "$SRCSUBDIR/PDP8/"
+cp -r "$CURR_ZIMH_DIR/simulators/PDP8/."    "$SRCSUBDIR/simulators/PDP8/"
 
 # zimh_version.h is NOT in zimh's src/core/; it is cmake-generated.
 # Remove it now; we regenerate it below from the new commit's CMakeLists.txt.
