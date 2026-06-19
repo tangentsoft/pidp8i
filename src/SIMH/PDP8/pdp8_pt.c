@@ -1,6 +1,7 @@
 /* pdp8_pt.c: PDP-8 paper tape reader/punch simulator
 
    Copyright (c) 1993-2017, Robert M Supnik
+   Copyright (c)      2026, Stephen R Tockey
 
    Permission is hereby granted, free of charge, to any person obtaining a
    copy of this software and associated documentation files (the "Software"),
@@ -25,6 +26,7 @@
 
    ptr,ptp      PC8E paper tape reader/punch
 
+   19-Jun-26    SRT     Added simh set & show characters per second commands
    13-Mar-17    RMS     Annotated fall through in switch
    17-Mar-13    RMS     Modified to use central set_bootpc routine
    25-Apr-03    RMS     Revised for extended file support
@@ -50,6 +52,10 @@ t_stat ptp_attach (UNIT *uptr, CONST char *cptr);
 t_stat ptr_boot (int32 unitno, DEVICE *dptr);
 const char *ptr_description (DEVICE *dptr);
 const char *ptp_description (DEVICE *dptr);
+t_stat ptr_set_cps (UNIT *uptr, int32 val, CONST char *cptr, void *desc);
+t_stat ptr_show_cps (FILE *st, UNIT *uptr, int32 val, CONST void *desc);
+t_stat ptp_set_cps (UNIT *uptr, int32 val, CONST char *cptr, void *desc);
+t_stat ptp_show_cps (FILE *st, UNIT *uptr, int32 val, CONST void *desc);
 
 /* PTR data structures
 
@@ -71,13 +77,15 @@ REG ptr_reg[] = {
     { FLDATAD (ENABLE, int_enable, INT_V_PTR, "interrupt enable flag") },
     { FLDATAD (INT, int_req, INT_V_PTR, "interrupt pending flag") },
     { DRDATAD (POS, ptr_unit.pos, T_ADDR_W, "position in the input file"), PV_LEFT },
-    { DRDATAD (TIME, ptr_unit.wait, 24, "time from I/O initiation to interrupt"), PV_LEFT },
+    { DRDATAD (TIME, ptr_unit.wait, 24, "ptr characters per second"), PV_LEFT },
     { FLDATAD (STOP_IOE, ptr_stopioe, 0, "stop on I/O error") },
     { NULL }
     };
 
 MTAB ptr_mod[] = {
     { MTAB_XTD|MTAB_VDV, 0, "DEVNO", NULL, NULL, &show_dev },
+    { MTAB_XTD|MTAB_VDV, 0, "CPS", "CPS",
+      &ptr_set_cps, &ptr_show_cps, NULL, "Set, show ptr characters per second" },
     { 0 }
     };
 
@@ -110,13 +118,15 @@ REG ptp_reg[] = {
     { FLDATAD (ENABLE, int_enable, INT_V_PTP, "interrupt enable flag") },
     { FLDATAD (INT, int_req, INT_V_PTP, "interrupt pending flag") },
     { DRDATAD (POS, ptp_unit.pos, T_ADDR_W, "position in the output file"), PV_LEFT },
-    { DRDATAD (TIME, ptp_unit.wait, 24, "time from I/O initiation to interrupt"), PV_LEFT },
+    { DRDATAD (TIME, ptp_unit.wait, 24, "ptp characters per second"), PV_LEFT },
     { FLDATAD (STOP_IOE, ptp_stopioe, 0, "stop on I/O error") },
     { NULL }
     };
 
 MTAB ptp_mod[] = {
     { MTAB_XTD|MTAB_VDV, 0, "DEVNO", NULL, NULL, &show_dev },
+    { MTAB_XTD|MTAB_VDV, 0, "CPS", "CPS",
+      &ptp_set_cps, &ptp_show_cps, NULL, "Set, show ptp characters per second" },
     { 0 }
     };
 
@@ -130,10 +140,33 @@ DEVICE ptp_dev = {
     &ptp_description
     };
 
+int32 ptr_wait ()
+{
+    /*
+       In simh, the default interpretation of the ptr_unit.wait value is in units
+       of CPU instructions until the next device action. To support ptr dynamic
+       speed control, it is reinterpreted to be in units of reader characters
+       per second. When ptr_unit.wait = 0, go full speed. Otherwise dynamically
+       recompute CPU instructions to wait from CPU instructions per second and
+       ptr characters per second. Bad things happen when sim_activate () is
+       given instruction wait counts higher than 32767 so cap at that.
+    */
+    int32 ptr_wait_inst = SERIAL_IN_WAIT;               /* default to full speed */
+    if (ptr_unit.wait > 0) {
+        ptr_wait_inst = (int32)(sim_timer_inst_per_sec() / (double)ptr_unit.wait);
+        if (ptr_wait_inst > 32767) {
+           ptr_wait_inst = 32767;
+        }
+    }
+    return ptr_wait_inst;
+}
+
 /* Paper tape reader: IOT routine */
 
 int32 ptr (int32 IR, int32 AC)
 {
+
+
 switch (IR & 07) {                                      /* decode IR<9:11> */
 
     case 0:                                             /* RPE */
@@ -145,7 +178,7 @@ switch (IR & 07) {                                      /* decode IR<9:11> */
         return (dev_done & INT_PTR)? IOT_SKP + AC: AC;  
 
     case 6:                                             /* RFC!RRB */
-        sim_activate (&ptr_unit, ptr_unit.wait);        /* activate */
+        sim_activate (&ptr_unit, ptr_wait ());             /* activate */
         /* fall through */
     case 2:                                             /* RRB */
         dev_done = dev_done & ~INT_PTR;                 /* clear flag */
@@ -153,7 +186,7 @@ switch (IR & 07) {                                      /* decode IR<9:11> */
         return (AC | ptr_unit.buf);                     /* or data to AC */
 
     case 4:                                             /* RFC */
-        sim_activate (&ptr_unit, ptr_unit.wait);
+        sim_activate (&ptr_unit, ptr_wait ());
         dev_done = dev_done & ~INT_PTR;                 /* clear flag */
         int_req = int_req & ~INT_PTR;                   /* clear int req */
         return AC;
@@ -222,9 +255,19 @@ switch (IR & 07) {                                      /* decode IR<9:11> */
     case 6:                                             /* PLS */
         dev_done = dev_done & ~INT_PTP;                 /* clear flag */
         int_req = int_req & ~INT_PTP;                   /* clear int req */
+        /* fall through */
     case 4:                                             /* PPC */
         ptp_unit.buf = AC & 0377;                       /* load punch buf */
-        sim_activate (&ptp_unit, ptp_unit.wait);        /* activate unit */
+        int32 ptp_wait = SERIAL_OUT_WAIT;
+        /* Dynamic re-compute wait from CPU inst per sec, ptp chars per sec
+           except when full speed. See function ptr_wait () above. */
+        if (ptp_unit.wait > 0) {
+            ptp_wait = (int32)(sim_timer_inst_per_sec() / (double)ptp_unit.wait);
+            if (ptp_wait > 32767) {
+               ptp_wait = 32767;
+            }
+        }
+        sim_activate (&ptp_unit, ptp_wait);             /* activate unit */
         return AC;
 
     default:
@@ -316,4 +359,50 @@ return "PC8E paper tape reader";
 const char *ptp_description (DEVICE *dptr)
 {
 return "PC8E paper tape punch";
+}
+
+t_stat ptr_set_cps (UNIT *uptr, int32 val, CONST char *cptr, void *desc)
+{
+    int32 ptr_cps;
+    t_stat r;
+
+    if (cptr == NULL) return SCPE_ARG;
+    ptr_cps = (int32) get_uint (cptr, 10, 1000000, &r); /* parse input value */
+    if (r != SCPE_OK) return r;
+    if (ptr_cps < 0) return SCPE_ARG;                   /* prevent negative */
+    ptr_unit.wait = ptr_cps;
+    return SCPE_OK;
+}
+
+t_stat ptr_show_cps (FILE *st, UNIT *uptr, int32 val, CONST void *desc)
+{
+    if (ptr_unit.wait > 0) {
+        fprintf (st, "%d chars per sec", ptr_unit.wait);
+    } else {
+        fprintf (st, "full speed");
+    }
+    return SCPE_OK;
+}
+
+t_stat ptp_set_cps (UNIT *uptr, int32 val, CONST char *cptr, void *desc)
+{
+    int32 ptp_cps;
+    t_stat r;
+
+    if (cptr == NULL) return SCPE_ARG;
+    ptp_cps = (int32) get_uint (cptr, 10, 1000000, &r); /* parse input value */
+    if (r != SCPE_OK) return r;
+    if (ptp_cps < 0) return SCPE_ARG;                   /* prevent negative */
+    ptp_unit.wait = ptp_cps;
+    return SCPE_OK;
+}
+
+t_stat ptp_show_cps (FILE *st, UNIT *uptr, int32 val, CONST void *desc)
+{
+    if (ptp_unit.wait > 0) {
+        fprintf (st, "%d chars per sec", ptp_unit.wait);
+    } else {
+        fprintf (st, "full speed");
+    }
+    return SCPE_OK;
 }
