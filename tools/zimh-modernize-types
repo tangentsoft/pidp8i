@@ -1,0 +1,75 @@
+#!/usr/bin/env perl
+########################################################################
+# zimh-modernize-types - Rewrite legacy SIMH integer-type spellings to
+#                         the C99 stdint.h names used by zimh
+#
+# Copyright © 2026 by Bill Cattey
+#
+# Permission is hereby granted, free of charge, to any person obtaining a
+# copy of this software and associated documentation files (the
+# "Software"), to deal in the Software without restriction, including
+# without limitation the rights to use, copy, modify, merge, publish,
+# distribute, sublicense, and/or sell copies of the Software, and to
+# permit persons to whom the Software is furnished to do so, subject to
+# the following conditions:
+#
+# The above copyright notice and this permission notice shall be included
+# in all copies or substantial portions of the Software.
+#
+# THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS
+# OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+# MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.
+# IN NO EVENT SHALL THE AUTHORS LISTED ABOVE BE LIABLE FOR ANY CLAIM,
+# DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR
+# OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR
+# THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+#
+# Except as contained in this notice, the names of the authors above shall
+# not be used in advertising or otherwise to promote the sale, use or
+# other dealings in this Software without prior written authorization from
+# those authors.
+########################################################################
+#
+# zimh renamed Open SIMH's `int32`/`uint32`/`int16`/`uint16`/`int8`/
+# `uint8`/`t_bool`/`TRUE`/`FALSE`/`CONST` to the C99 stdint.h/stdbool.h
+# spellings throughout its tree. When porting a pidp8i-local rewrite of
+# an Open SIMH file onto the equivalent zimh file, that rename is just
+# noise that obscures the real (structural) differences.
+#
+# This filter applies the same renames, and also normalizes CRLF line
+# endings to LF (pidp8i's vendored Open SIMH sources are CRLF; zimh's
+# are LF, and comparing the two without normalizing produces a
+# line-for-line false diff), so that:
+#
+#   zimh-modernize-types < pristine-open-simh-file.c > base.c
+#   zimh-modernize-types < pidp8i-rewrite-of-that-file.c > ours.c
+#   diff -u base.c <zimh's version of that file>   # -> structural diff
+#
+# The structural diff can then be re-applied by hand to `ours.c` to
+# produce a zimh-compatible version of the pidp8i rewrite. This is how
+# `src/SIMH/PDP8/pdp8_cpu.c` was ported; see doc/zimh-migration.md.
+#
+# Note: this script only handles the mechanical, file-wide renames and
+# line-ending normalization. It does NOT add `#include
+# <stdbool.h>`/`<stdint.h>`, `FALLTHROUGH` markers, `(void)`-parameter
+# annotations, `static` on file-local functions, etc. -- those
+# structural changes are few enough in number to apply by hand once the
+# renames are factored out of the diff.
+#
+# Usage: zimh-modernize-types < old.c > new.c
+
+while (<>) {
+    s/\r\n$/\n/;
+    s/\bint32\b/int32_t/g;
+    s/\buint32\b/uint32_t/g;
+    s/\bint16\b/int16_t/g;
+    s/\buint16\b/uint16_t/g;
+    s/\bint8\b/int8_t/g;
+    s/\buint8\b/uint8_t/g;
+    s/\bt_bool\b/bool/g;
+    s/\bTRUE\b/true/g;
+    s/\bFALSE\b/false/g;
+    s/\bCONST\b/const/g;
+    s/ +$//;
+    print;
+}

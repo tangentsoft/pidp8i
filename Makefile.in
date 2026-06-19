@@ -34,10 +34,10 @@
 # authorization from those authors.
 ########################################################################
 
-# Git commit ID and time of the latest version of the SIMH 4 project on
-# GitHub that has been merged into this source base.
-SGCID=7994e0a7ce66321cbb11379e10de9fc1944942d9
-SGCTM=2026-01-08T13:05:22+01:00
+# zimh commit hash and CalVer version tracked by this source base.
+# Update these when running tools/update-zimh to bump the zimh baseline.
+ZIMH_COMMIT=f4cb5802a9456a713888a405f168669dcdbe437d
+ZIMH_VERSION=2026.5.29
 
 # C build flags for the PDP-8 simulator and its PiDP-8/I extensions.
 
@@ -47,27 +47,34 @@ endif
 
 SIM_CFLAGS := @CFLAGS@ @BUILDMODE@ \
 	-Wno-unused-result -Wno-parentheses \
-	-DUSE_READER_THREAD -DHAVE_DLOPEN=$(subst .,,@SH_SOEXT@) \
+	-DUSE_READER_THREAD \
 	-DSIM_ASYNCH_IO -DHAVE_GLOB \
-	-DSIM_GIT_COMMIT_ID=$(SGCID) -DSIM_GIT_COMMIT_TIME=$(SGCTM) \
+	-DUSE_SIM_CARD -DUSE_SIM_IMD \
 	-DSIM_BUILD_TOOL='autosetup+gmake' \
 	-D_GNU_SOURCE \
 	-U__STRICT_ANSI__ \
-	-I @srcdir@/src/SIMH -I src -I src/SIMH \
+	-I @srcdir@/src/SIMH/core \
+	-I @srcdir@/src/SIMH/include \
+	-I @srcdir@/src/SIMH/runtime \
+	-I @srcdir@/src/SIMH/lib \
+	-I @srcdir@/src/SIMH/PDP8 \
+	$(shell pkg-config --cflags libpcre2-8 2>/dev/null) \
 	$(BUILD_PIDP8I_CFLAGS)
 
-ifneq "@HAVE_PCRE_H@" "0"
-SIM_CFLAGS += -DHAVE_PCRE_H
-SIM_LFLAGS := -lpcre
-endif
-ifneq "@HAVE_PCREPOSIX_H@" "0"
-SIM_CFLAGS += -DHAVE_PCREPOSIX_H
+SIM_LFLAGS := $(shell pkg-config --libs libpcre2-8 2>/dev/null)
+
+ifneq "@HAVE_UUID_GENERATE@" "0"
+SIM_CFLAGS += -DHAVE_UUID_GENERATE
 endif
 
-# These CFLAGS definitions look like the're not used, but adrules.mk uses them.
-PIDP8I_CFLAGS = $(SIM_CFLAGS)
-SIMH_CFLAGS = $(SIM_CFLAGS)
-SIMH_PDP8_CFLAGS = $(SIM_CFLAGS)
+# These CFLAGS definitions look like they're not used, but adrules.mk uses them.
+# mkadrules derives names like SIMH_CORE_CFLAGS from directory src/SIMH/core, etc.
+PIDP8I_CFLAGS      = $(SIM_CFLAGS)
+SIMH_CFLAGS        = $(SIM_CFLAGS)
+SIMH_CORE_CFLAGS   = $(SIM_CFLAGS)
+SIMH_RUNTIME_CFLAGS = $(SIM_CFLAGS)
+SIMH_LIB_CFLAGS    = $(SIM_CFLAGS)
+SIMH_PDP8_CFLAGS   = $(SIM_CFLAGS)
 
 # Greatly stripped-down build options for the cc8 cross-compiler
 # primarily because it's K&R C.  Building under SIM_CFLAGS spews
@@ -151,16 +158,19 @@ BUILDDIRS := \
 	obj/os8pkg \
 	obj/pidp8i \
 	obj/SIMH \
+	obj/SIMH/core \
+	obj/SIMH/runtime \
+	obj/SIMH/lib \
 	obj/SIMH/PDP8
 
 INSTDIRS := bin etc lib/pidp8i libexec \
 	share/boot share/include share/man/man1 share/media/os8 share/save
 
 SIM_OBJS := \
-	obj/SIMH/PDP8/pdp8_df.o \
-	obj/SIMH/PDP8/pdp8_cpu.o \
 	obj/SIMH/PDP8/pdp8_clk.o \
+	obj/SIMH/PDP8/pdp8_cpu.o \
 	obj/SIMH/PDP8/pdp8_ct.o \
+	obj/SIMH/PDP8/pdp8_df.o \
 	obj/SIMH/PDP8/pdp8_dt.o \
 	obj/SIMH/PDP8/pdp8_fpp.o \
 	obj/SIMH/PDP8/pdp8_lp.o \
@@ -175,18 +185,39 @@ SIM_OBJS := \
 	obj/SIMH/PDP8/pdp8_tsc.o \
 	obj/SIMH/PDP8/pdp8_tt.o \
 	obj/SIMH/PDP8/pdp8_ttx.o \
-	obj/SIMH/scp.o \
-	obj/SIMH/sim_card.o \
-	obj/SIMH/sim_console.o \
-	obj/SIMH/sim_disk.o \
-	obj/SIMH/sim_ether.o \
-	obj/SIMH/sim_fio.o \
-	obj/SIMH/sim_serial.o \
-	obj/SIMH/sim_sock.o \
-	obj/SIMH/sim_tape.o \
-	obj/SIMH/sim_timer.o \
-	obj/SIMH/sim_tmxr.o \
-	obj/SIMH/sim_video.o
+	obj/SIMH/core/main.o \
+	obj/SIMH/core/scp.o \
+	obj/SIMH/core/scp_breakpoint.o \
+	obj/SIMH/core/scp_cmdvars.o \
+	obj/SIMH/core/scp_context.o \
+	obj/SIMH/core/scp_expect.o \
+	obj/SIMH/core/scp_expr.o \
+	obj/SIMH/core/scp_help_engine.o \
+	obj/SIMH/core/scp_parse.o \
+	obj/SIMH/core/scp_unit.o \
+	obj/SIMH/lib/dynstr.o \
+	obj/SIMH/lib/string_util.o \
+	obj/SIMH/lib/xalloc.o \
+	obj/SIMH/runtime/sim_card.o \
+	obj/SIMH/runtime/sim_console.o \
+	obj/SIMH/runtime/sim_disk.o \
+	obj/SIMH/runtime/sim_disk_ramdisk.o \
+	obj/SIMH/runtime/sim_ether.o \
+	obj/SIMH/runtime/sim_fio.o \
+	obj/SIMH/runtime/sim_host_path.o \
+	obj/SIMH/runtime/sim_imd.o \
+	obj/SIMH/runtime/sim_rom_patch.o \
+	obj/SIMH/runtime/sim_scsi.o \
+	obj/SIMH/runtime/sim_serial.o \
+	obj/SIMH/runtime/sim_sock.o \
+	obj/SIMH/runtime/sim_tape.o \
+	obj/SIMH/runtime/sim_tape_testlib.o \
+	obj/SIMH/runtime/sim_tempfile.o \
+	obj/SIMH/runtime/sim_time.o \
+	obj/SIMH/runtime/sim_timer.o \
+	obj/SIMH/runtime/sim_tmxr.o \
+	obj/SIMH/runtime/sim_uuid.o \
+	obj/SIMH/runtime/sim_video.o
 
 ifeq (@BUILD_PIDP8I@, 1)
 GPIO_OBJS := \
@@ -234,7 +265,7 @@ PALBART_OBJS := obj/palbart/palbart.o
 
 TEST_TMP_BINS = bin/os8-run bin/pdp8 bin/ptp2txt
 
-LIBS = -lm -ldl -lpthread
+LIBS = @LIBS@ -lm -ldl -lpthread
 
 ASM_PTS     := $(wildcard @srcdir@/src/asm/*.pal)
 ASM_PTS     := $(subst @srcdir@/src/asm,bin,$(ASM_PTS))
@@ -309,6 +340,8 @@ INFILES = \
 	@srcdir@/src/pidp8i/gpio-common.c.in \
 	@srcdir@/tools/simh-bisect.in \
 	@srcdir@/tools/simh-update.in \
+	@srcdir@/tools/zimh-bisect.in \
+	@srcdir@/tools/zimh-update.in \
 	$(OS8RUN_INFILES)
 OS8RUN_OUTFILES := $(subst @srcdir@/,,$(OS8RUN_INFILES))
 OS8RUN_OUTFILES := $(subst .in,,$(OS8RUN_OUTFILES))
@@ -660,6 +693,9 @@ run-tss8: $(PIDP8I_SIM)
 
 simh-update simh-update-f:
 	@@srcdir@/tools/simh-update $(subst simh-update,,$@)
+
+zimh-update zimh-update-f:
+	@@srcdir@/tools/zimh-update $(subst zimh-update,,$@)
 
 # Enable this target only if all of the test-os8-run prereqs
 # were installed at configure time.

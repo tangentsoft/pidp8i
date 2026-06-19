@@ -229,6 +229,9 @@
         pdp8_sys.c      add sim_devices table entry
 */
 
+#include <stdbool.h>
+#include <stdint.h>
+
 #include "pdp8_defs.h"
 
 /* ---PiDP add---------------------------------------------------------------------------------------------- */
@@ -252,54 +255,54 @@
 #define HIST_MAX        65536
 
 typedef struct {
-    int32               pc;
-    int32               ea;
-    int16               ir;
-    int16               opnd;
-    int16               lac;
-    int16               mq;
+    int32_t             pc;
+    int32_t             ea;
+    int16_t             ir;
+    int16_t             opnd;
+    int16_t             lac;
+    int16_t             mq;
     } InstHistory;
 
-uint16 M[MAXMEMSIZE] = { 0 };                           /* main memory */
-int32 saved_LAC = 0;                                    /* saved L'AC */
-int32 saved_MQ = 0;                                     /* saved MQ */
-int32 saved_PC = 0;                                     /* saved IF'PC */
-int32 saved_MA = 0;                                     /* saved MA */
-int32 saved_IR = 0;                                     /* saved IR */
-int16 saved_Major_State = 1;                            /* saved Major State */
-int32 saved_DF = 0;                                     /* saved Data Field */
-int32 IB = -1;                                          /* Instruction Buffer */
-int32 SF = 0;                                           /* Save Field */
-int32 emode = 0;                                        /* EAE mode */
-int32 gtf = 0;                                          /* EAE gtf flag */
-int32 SC = 0;                                           /* EAE shift count */
-int32 UB = 0;                                           /* User mode Buffer */
-int32 UF = 0;                                           /* User mode Flag */
-int32 SR = 0;                                           /* Switch Register */
-int32 tsc_ir = 0;                                       /* TSC8-75 IR */
-int32 tsc_pc = 0;                                       /* TSC8-75 PC */
-int32 tsc_cdf = 0;                                      /* TSC8-75 CDF flag */
-int32 tsc_enb = 0;                                      /* TSC8-75 enabled */
-int32 cpu_astop = 0;                                    /* address stop */
-int16 pcq[PCQ_SIZE] = { 0 };                            /* PC queue */
-int32 pcq_p = 0;                                        /* PC queue ptr */
+uint16_t M[MAXMEMSIZE] = { 0 };                         /* main memory */
+int32_t saved_LAC = 0;                                  /* saved L'AC */
+int32_t saved_MQ = 0;                                   /* saved MQ */
+int32_t saved_PC = 0;                                   /* saved IF'PC */
+int32_t saved_MA = 0;                                   /* saved MA */
+int32_t saved_IR = 0;                                   /* saved IR */
+int16_t saved_Major_State = 1;                          /* saved Major State */
+int32_t saved_DF = 0;                                   /* saved Data Field */
+int32_t IB = -1;                                        /* Instruction Buffer */
+int32_t SF = 0;                                         /* Save Field */
+int32_t emode = 0;                                      /* EAE mode */
+int32_t gtf = 0;                                        /* EAE gtf flag */
+int32_t SC = 0;                                         /* EAE shift count */
+int32_t UB = 0;                                         /* User mode Buffer */
+int32_t UF = 0;                                         /* User mode Flag */
+int32_t SR = 0;                                         /* Switch Register */
+int32_t tsc_ir = 0;                                     /* TSC8-75 IR */
+int32_t tsc_pc = 0;                                     /* TSC8-75 PC */
+int32_t tsc_cdf = 0;                                    /* TSC8-75 CDF flag */
+int32_t tsc_enb = 0;                                    /* TSC8-75 enabled */
+int32_t cpu_astop = 0;                                  /* address stop */
+int16_t pcq[PCQ_SIZE] = { 0 };                          /* PC queue */
+int32_t pcq_p = 0;                                      /* PC queue ptr */
 REG *pcq_r = NULL;                                      /* PC queue reg ptr */
-int32 dev_done = 0;                                     /* dev done flags */
-int32 int_enable = INT_INIT_ENABLE;                     /* intr enables */
-int32 int_req = 0;                                      /* intr requests */
-int32 stop_inst = 0;                                    /* trap on ill inst */
-int32 (*dev_tab[DEV_MAX])(int32 IR, int32 dat);         /* device dispatch */
-int32 hst_p = 0;                                        /* history pointer */
-int32 hst_lnt = 0;                                      /* history length */
+int32_t dev_done = 0;                                   /* dev done flags */
+int32_t int_enable = INT_INIT_ENABLE;                   /* intr enables */
+int32_t int_req = 0;                                    /* intr requests */
+int32_t stop_inst = 0;                                  /* trap on ill inst */
+int32_t (*dev_tab[DEV_MAX])(int32_t IR, int32_t dat);   /* device dispatch */
+int32_t hst_p = 0;                                      /* history pointer */
+int32_t hst_lnt = 0;                                    /* history length */
 InstHistory *hst = NULL;                                /* instruction history */
 
-t_stat cpu_ex (t_value *vptr, t_addr addr, UNIT *uptr, int32 sw);
-t_stat cpu_dep (t_value val, t_addr addr, UNIT *uptr, int32 sw);
+t_stat cpu_ex (t_value *vptr, t_addr addr, UNIT *uptr, int32_t sw);
+t_stat cpu_dep (t_value val, t_addr addr, UNIT *uptr, int32_t sw);
 t_stat cpu_reset (DEVICE *dptr);
-t_stat cpu_set_size (UNIT *uptr, int32 val, CONST char *cptr, void *desc);
-t_stat cpu_set_hist (UNIT *uptr, int32 val, CONST char *cptr, void *desc);
-t_stat cpu_show_hist (FILE *st, UNIT *uptr, int32 val, CONST void *desc);
-t_bool build_dev_tab (void);
+t_stat cpu_set_size (UNIT *uptr, int32_t val, const char *cptr, void *desc);
+t_stat cpu_set_hist (UNIT *uptr, int32_t val, const char *cptr, void *desc);
+t_stat cpu_show_hist (FILE *st, UNIT *uptr, int32_t val, const void *desc);
+bool build_dev_tab (void);
 
 /* CPU data structures
 
@@ -380,10 +383,10 @@ DEVICE cpu_dev = {
 
 t_stat sim_instr (void)
 {
-int32 IR, MB, IF, DF, LAC, MQ;
-uint32 PC, MA;
-uint16 this_Major_State, next_Major_State;
-int32 device, pulse, temp, iot_data;
+int32_t IR, MB, IF, DF, LAC, MQ;
+uint32_t PC, MA;
+uint16_t this_Major_State, next_Major_State;
+int32_t device, pulse, temp, iot_data;
 t_stat reason;
 int op_code = 0;
 
@@ -531,7 +534,7 @@ while (reason == 0) {                                   /* loop until halted */
             continue;
 
         case pft_running:
-            // the CPU is executing (i.e., running) normally, check if it needs to stop. 
+            // the CPU is executing (i.e., running) normally, check if it needs to stop.
             // SingStep stops at the beginning of the next major state
             // SingInst stops at the beginning of the next instruction, i.e.,
             //    the next major state is Fetch
@@ -570,7 +573,7 @@ while (reason == 0) {                                   /* loop until halted */
         case FETCH_state:
             // fetch state for all instructions, regardless of op code
             MA = IF | PC & 07777;                                   /* form PC */
-            if (sim_brk_summ && 
+            if (sim_brk_summ &&
                 sim_brk_test (MA, (1u << SIM_BKPT_V_SPC) | SWMASK ('E'))) { /* breakpoint? */
                 reason = STOP_IBKPT;                                /* stop simulation */
                 break;
@@ -581,14 +584,14 @@ while (reason == 0) {                                   /* loop until halted */
             sim_interval = sim_interval - 1;
 
             IR = MB = M[MA];                                        /* fetch instruction */
-            if (sim_brk_summ && 
+            if (sim_brk_summ &&
                 sim_brk_test (IR, (2u << SIM_BKPT_V_SPC) | SWMASK ('I'))) { /* breakpoint? */
                 reason = STOP_OPBKPT;                               /* stop simulation */
                 break;
                 }
 
             if (hst_lnt) {                                      /* history enabled? */
-                int32 ea;
+                int32_t ea;
                 hst_p = (hst_p + 1);                            /* next entry */
                 if (hst_p >= hst_lnt)
                     hst_p = 0;
@@ -619,7 +622,7 @@ while (reason == 0) {                                   /* loop until halted */
 
             op_code = (IR >> 9) & 07;
             switch (op_code) {
-                case 4: 
+                case 4:
                     PCQ_ENTRY (MA);
                     // intentional fall-through for JMS
                 case 0:case 1:case 2:case 3:
@@ -664,13 +667,13 @@ while (reason == 0) {                                   /* loop until halted */
                             if (MA == ((PC - 2) & 07777)) {         /* 1) JMP *-1? */
                                 if (!(int_req & (INT_ION|INT_TTI)) &&     /*    iof, TTI flag off? */
                                     (M[IB|((PC - 2) & 07777)] == OP_KSF)) /*  next is KSF? */
-                                    sim_idle (TMR_CLK, FALSE);      /* we're idle */
+                                    sim_idle (TMR_CLK, false);      /* we're idle */
                                 }                                   /* end 1) JMP *-1 */
                             else if (MA == ((PC - 1) & 07777)) {    /* 2) JMP *? */
                                     if (!(int_req & INT_ION))       /*    iof? */
                                         reason = STOP_LOOP;         /* then infinite loop */
                                     else if (!(int_req & INT_ALL))  /*    ion, not intr? */
-                                        sim_idle (TMR_CLK, FALSE);  /* we're idle */
+                                        sim_idle (TMR_CLK, false);  /* we're idle */
                                      }                              /* end 2) JMP */
                             }                                       /* end current page, idle enabled, same bank */
                         IF = IB;                                    /* change IF */
@@ -815,7 +818,7 @@ while (reason == 0) {                                   /* loop until halted */
                                 break;
                                 }                                   /* end switch device */
                             break;
-            
+
                         default:
                             reason = stop_inst;
                             break;
@@ -1082,7 +1085,7 @@ xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
    1x001        SCA + SCL       DAD
    1x010        SCA + MUY       DST
    1x011        SCA + DVI       SWBA            NOP if not detected earlier
-   1x100        SCA + NMI       DPSZ            
+   1x100        SCA + NMI       DPSZ
    1x101        SCA + SHL       DPIC            must be combined with MQA!MQL
    1x110        SCA + ASR       DCM             must be combined with MQA!MQL
    1x111        SCA + LSR       SAM
@@ -1116,6 +1119,7 @@ xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
                 break;
                 }
             LAC = LAC | SC;                             /* mode A: SCA then */
+            FALLTHROUGH;
         case 001:                                       /* mode B: ACS */
             if (emode) {
                 SC = LAC & 037;
@@ -1142,6 +1146,7 @@ xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
                 break;
                 }
             LAC = LAC | SC;                             /* mode A: SCA then */
+            FALLTHROUGH;
         case 002:                                       /* MUY */
             MA = IF | PC;
             if (emode) {                                /* mode B: defer */
@@ -1160,6 +1165,7 @@ xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
             if (emode)
                 break;
             LAC = LAC | SC;                             /* mode A: SCA then */
+            FALLTHROUGH;
         case 003:                                       /* DVI */
             MA = IF | PC;
             if (emode) {                                /* mode B: defer */
@@ -1188,6 +1194,7 @@ xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
                 break;
                 }
             LAC = LAC | SC;                             /* mode A: SCA then */
+            FALLTHROUGH;
         case 004:                                       /* NMI */
             temp = (LAC << 12) | MQ;                    /* preserve link */
             for (SC = 0; ((temp & 017777777) != 0) &&
@@ -1207,6 +1214,7 @@ xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
                 break;
                 }
             LAC = LAC | SC;                             /* mode A: SCA then */
+            FALLTHROUGH;
         case 5:                                         /* SHL */
             SC = (M[IF | PC] & 037) + (emode ^ 1);      /* shift+1 if mode A */
             if (SC > 25)                                /* >25? result = 0 */
@@ -1226,6 +1234,7 @@ xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
                 break;
                 }
             LAC = LAC | SC;                             /* mode A: SCA then */
+            FALLTHROUGH;
         case 6:                                         /* ASR */
             SC = (M[IF | PC] & 037) + (emode ^ 1);      /* shift+1 if mode A */
             temp = ((LAC & 07777) << 12) | MQ;          /* sext from AC0 */
@@ -1250,6 +1259,7 @@ xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
                 break;
                 }
             LAC = LAC | SC;                             /* mode A: SCA then */
+            FALLTHROUGH;
         case 7:                                         /* LSR */
             SC = (M[IF | PC] & 037) + (emode ^ 1);      /* shift+1 if mode A */
             temp = ((LAC & 07777) << 12) | MQ;          /* clear link */
@@ -1493,7 +1503,7 @@ return reason;
 
 /*
  * This sequence of instructions is a mix that hopefully
- * represents a resonable instruction set that is a close 
+ * represents a resonable instruction set that is a close
  * estimate to the normal calibrated result.
  */
 
@@ -1529,7 +1539,7 @@ return SCPE_OK;
 
 /* Set PC for boot (PC<14:12> will typically be 0) */
 
-void cpu_set_bootpc (int32 PC)
+void cpu_set_bootpc (int32_t PC)
 {
 saved_PC = PC;                                          /* set PC, IF */
 saved_Major_State = FETCH_state;
@@ -1539,8 +1549,13 @@ return;
 
 /* Memory examine */
 
-t_stat cpu_ex (t_value *vptr, t_addr addr, UNIT *uptr, int32 sw)
+t_stat cpu_ex (t_value *vptr, t_addr addr, UNIT *uptr, int32_t sw)
 {
+/* Generic examine signature.
+   This implementation does not use every parameter. */
+(void) uptr;
+(void) sw;
+
 if (addr >= MEMSIZE)
     return SCPE_NXM;
 if (vptr != NULL)
@@ -1550,8 +1565,13 @@ return SCPE_OK;
 
 /* Memory deposit */
 
-t_stat cpu_dep (t_value val, t_addr addr, UNIT *uptr, int32 sw)
+t_stat cpu_dep (t_value val, t_addr addr, UNIT *uptr, int32_t sw)
 {
+/* Generic deposit signature.
+   This implementation does not use every parameter. */
+(void) uptr;
+(void) sw;
+
 if (addr >= MEMSIZE)
     return SCPE_NXM;
 M[addr] = val & 07777;
@@ -1560,16 +1580,22 @@ return SCPE_OK;
 
 /* Memory size change */
 
-t_stat cpu_set_size (UNIT *uptr, int32 val, CONST char *cptr, void *desc)
+t_stat cpu_set_size (UNIT *uptr, int32_t val, const char *cptr, void *desc)
 {
-int32 mc = 0;
-uint32 i;
+/* Generic set modifier signature.
+   This implementation does not use every parameter. */
+(void) uptr;
+(void) cptr;
+(void) desc;
+
+int32_t mc = 0;
+uint32_t i;
 
 if ((val <= 0) || (val > MAXMEMSIZE) || ((val & 07777) != 0))
     return SCPE_ARG;
 for (i = val; i < MEMSIZE; i++)
     mc = mc | M[i];
-if ((mc != 0) && (!get_yn ("Really truncate memory [N]?", FALSE)))
+if ((mc != 0) && (!get_yn ("Really truncate memory [N]?", false)))
     return SCPE_OK;
 MEMSIZE = val;
 for (i = MEMSIZE; i < MAXMEMSIZE; i++)
@@ -1579,11 +1605,16 @@ return SCPE_OK;
 
 /* Change device number for a device */
 
-t_stat set_dev (UNIT *uptr, int32 val, CONST char *cptr, void *desc)
+t_stat set_dev (UNIT *uptr, int32_t val, const char *cptr, void *desc)
 {
+/* Generic set modifier signature.
+   This implementation does not use every parameter. */
+(void) val;
+(void) desc;
+
 DEVICE *dptr;
 DIB *dibp;
-uint32 newdev;
+uint32_t newdev;
 t_stat r;
 
 if (cptr == NULL)
@@ -1605,8 +1636,13 @@ return SCPE_OK;
 
 /* Show device number for a device */
 
-t_stat show_dev (FILE *st, UNIT *uptr, int32 val, CONST void *desc)
+t_stat show_dev (FILE *st, UNIT *uptr, int32_t val, const void *desc)
 {
+/* Generic show modifier signature.
+   This implementation does not use every parameter. */
+(void) val;
+(void) desc;
+
 DEVICE *dptr;
 DIB *dibp;
 
@@ -1626,25 +1662,29 @@ return SCPE_OK;
 
 /* CPU device handler - should never get here! */
 
-int32 bad_dev (int32 IR, int32 AC)
+static int32_t bad_dev (int32_t IR, int32_t AC)
 {
+/* Generic IOT dispatch signature.
+   This implementation does not use every parameter. */
+(void) IR;
+
 return (SCPE_IERR << IOT_V_REASON) | AC;                /* broken! */
 }
 
 /* Build device dispatch table */
 
-t_bool build_dev_tab (void)
+bool build_dev_tab (void)
 {
 DEVICE *dptr;
 DIB *dibp;
-uint32 i, j;
-static const uint8 std_dev[] = {
+uint32_t i, j;
+static const uint8_t std_dev[] = {
     000, 010, 020, 021, 022, 023, 024, 025, 026, 027
     };
 
 for (i = 0; i < DEV_MAX; i++)                           /* clr table */
     dev_tab[i] = NULL;
-for (i = 0; i < ((uint32) sizeof (std_dev)); i++)       /* std entries */
+for (i = 0; i < ((uint32_t) sizeof (std_dev)); i++)     /* std entries */
     dev_tab[std_dev[i]] = &bad_dev;
 for (i = 0; (dptr = sim_devices[i]) != NULL; i++) {     /* add devices */
     dibp = (DIB *) dptr->ctxt;                          /* get DIB */
@@ -1656,7 +1696,7 @@ for (i = 0; (dptr = sim_devices[i]) != NULL; i++) {     /* add devices */
                     if (dev_tab[dspp->dev]) {           /* already filled? */
                         sim_printf ("%s device number conflict at %02o\n",
                             sim_dname (dptr), dspp->dev);
-                        return TRUE;
+                        return true;
                         }
                     dev_tab[dspp->dev] = dspp->dsp;     /* fill */
                     }                                   /* end if dsp */
@@ -1668,7 +1708,7 @@ for (i = 0; (dptr = sim_devices[i]) != NULL; i++) {     /* add devices */
                     if (dev_tab[dibp->dev + j]) {       /* already filled? */
                         sim_printf ("%s device number conflict at %02o\n",
                             sim_dname (dptr), dibp->dev + j);
-                        return TRUE;
+                        return true;
                         }
                     dev_tab[dibp->dev + j] = dibp->dsp[j]; /* fill */
                     }                                   /* end if dsp */
@@ -1676,14 +1716,20 @@ for (i = 0; (dptr = sim_devices[i]) != NULL; i++) {     /* add devices */
             }                                           /* end else */
         }                                               /* end if enb */
     }                                                   /* end for i */
-return FALSE;
+return false;
 }
 
 /* Set history */
 
-t_stat cpu_set_hist (UNIT *uptr, int32 val, CONST char *cptr, void *desc)
+t_stat cpu_set_hist (UNIT *uptr, int32_t val, const char *cptr, void *desc)
 {
-int32 i, lnt;
+/* Generic set modifier signature.
+   This implementation does not use every parameter. */
+(void) uptr;
+(void) val;
+(void) desc;
+
+int32_t i, lnt;
 t_stat r;
 
 if (cptr == NULL) {
@@ -1692,7 +1738,7 @@ if (cptr == NULL) {
     hst_p = 0;
     return SCPE_OK;
     }
-lnt = (int32) get_uint (cptr, 10, HIST_MAX, &r);
+lnt = (int32_t) get_uint (cptr, 10, HIST_MAX, &r);
 if ((r != SCPE_OK) || (lnt && (lnt < HIST_MIN)))
     return SCPE_ARG;
 hst_p = 0;
@@ -1712,9 +1758,14 @@ return SCPE_OK;
 
 /* Show history */
 
-t_stat cpu_show_hist (FILE *st, UNIT *uptr, int32 val, CONST void *desc)
+t_stat cpu_show_hist (FILE *st, UNIT *uptr, int32_t val, const void *desc)
 {
-int32 l, k, di, lnt;
+/* Generic show modifier signature.
+   This implementation does not use every parameter. */
+(void) uptr;
+(void) val;
+
+int32_t l, k, di, lnt;
 const char *cptr = (const char *) desc;
 t_stat r;
 InstHistory *h;
@@ -1722,7 +1773,7 @@ InstHistory *h;
 if (hst_lnt == 0)                                       /* enabled? */
     return SCPE_NOFNC;
 if (cptr) {
-    lnt = (int32) get_uint (cptr, 10, hst_lnt, &r);
+    lnt = (int32_t) get_uint (cptr, 10, hst_lnt, &r);
     if ((r != SCPE_OK) || (lnt == 0))
         return SCPE_ARG;
     }

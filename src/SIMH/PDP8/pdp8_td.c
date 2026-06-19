@@ -79,6 +79,9 @@
    bit bucket.
 */
 
+#include <stdbool.h>
+#include <stdint.h>
+
 #include "pdp8_defs.h"
 
 #define DT_NUMDR        2                               /* #drives */
@@ -107,8 +110,8 @@
 #define D18_CAPAC       (D18_TSIZE * D18_BSIZE)         /* tape capacity */
 
 #define D18_NBSIZE      ((D18_BSIZE * D8_WSIZE) / D18_WSIZE)
-#define D18_FILSIZ      (D18_NBSIZE * D18_TSIZE * sizeof (int32))
-#define D11_FILSIZ      (D18_NBSIZE * D18_TSIZE * sizeof (int16))
+#define D18_FILSIZ      (D18_NBSIZE * D18_TSIZE * sizeof (int32_t))
+#define D11_FILSIZ      (D18_NBSIZE * D18_TSIZE * sizeof (int16_t))
 
 /* 12b DECtape constants */
 
@@ -118,7 +121,7 @@
 #define D8_LPERB        (DT_HTLIN + (D8_BSIZE * DT_WSIZE) + DT_HTLIN)
 #define D8_FWDEZ        (DT_EZLIN + (D8_LPERB * D8_TSIZE))
 #define D8_CAPAC        (D8_TSIZE * D8_BSIZE)           /* tape capacity */
-#define D8_FILSIZ       (D8_CAPAC * sizeof (int16))
+#define D8_FILSIZ       (D8_CAPAC * sizeof (int16_t))
 
 /* This controller */
 
@@ -177,37 +180,37 @@
 
 /* State and declarations */
 
-int32 td_cmd = 0;                                       /* command */
-int32 td_dat = 0;                                       /* data */
-int32 td_mtk = 0;                                       /* mark track */
-int32 td_slf = 0;                                       /* single line flag */
-int32 td_qlf = 0;                                       /* quad line flag */
-int32 td_tme = 0;                                       /* timing error flag */
-int32 td_csum = 0;                                      /* save check sum */
-int32 td_qlctr = 0;                                     /* quad line ctr */
-int32 td_ltime = 20;                                    /* interline time */
-int32 td_dctime = 40000;                                /* decel time */
-int32 td_stopoffr = 0;
-static uint8 tdb_mtk[DT_NUMDR][D18_LPERB];              /* mark track bits */
+int32_t td_cmd = 0;                                     /* command */
+int32_t td_dat = 0;                                     /* data */
+int32_t td_mtk = 0;                                     /* mark track */
+int32_t td_slf = 0;                                     /* single line flag */
+int32_t td_qlf = 0;                                     /* quad line flag */
+int32_t td_tme = 0;                                     /* timing error flag */
+int32_t td_csum = 0;                                    /* save check sum */
+int32_t td_qlctr = 0;                                   /* quad line ctr */
+int32_t td_ltime = 20;                                  /* interline time */
+int32_t td_dctime = 40000;                              /* decel time */
+int32_t td_stopoffr = 0;
+static uint8_t tdb_mtk[DT_NUMDR][D18_LPERB];            /* mark track bits */
 
-int32 td77 (int32 IR, int32 AC);
+int32_t td77 (int32_t IR, int32_t AC);
 t_stat td_svc (UNIT *uptr);
 t_stat td_reset (DEVICE *dptr);
-t_stat td_attach (UNIT *uptr, CONST char *cptr);
+t_stat td_attach (UNIT *uptr, const char *cptr);
 void td_flush (UNIT *uptr);
 t_stat td_detach (UNIT *uptr);
-t_stat td_boot (int32 unitno, DEVICE *dptr);
-t_bool td_newsa (int32 newf);
-t_bool td_setpos (UNIT *uptr);
-int32 td_header (UNIT *uptr, int32 blk, int32 line);
-int32 td_trailer (UNIT *uptr, int32 blk, int32 line);
-int32 td_read (UNIT *uptr, int32 blk, int32 line);
-void td_write (UNIT *uptr, int32 blk, int32 line, int32 datb);
-int32 td_set_mtk (int32 code, int32 u, int32 k);
-t_stat td_show_pos (FILE *st, UNIT *uptr, int32 val, CONST void *desc);
+t_stat td_boot (int32_t unitno, DEVICE *dptr);
+bool td_newsa (int32_t newf);
+bool td_setpos (UNIT *uptr);
+int32_t td_header (UNIT *uptr, int32_t blk, int32_t line);
+int32_t td_trailer (UNIT *uptr, int32_t blk, int32_t line);
+int32_t td_read (UNIT *uptr, int32_t blk, int32_t line);
+void td_write (UNIT *uptr, int32_t blk, int32_t line, int32_t datb);
+int32_t td_set_mtk (int32_t code, int32_t u, int32_t k);
+t_stat td_show_pos (FILE *st, UNIT *uptr, int32_t val, const void *desc);
 const char *td_description (DEVICE *dptr);
 
-extern uint16 M[];
+extern uint16_t M[];
 
 /* TD data structures
 
@@ -249,9 +252,9 @@ REG td_reg[] = {
     };
 
 MTAB td_mod[] = {
-    { MTAB_XTD|MTAB_VUN, 0, "write enabled", "WRITEENABLED", 
+    { MTAB_XTD|MTAB_VUN, 0, "write enabled", "WRITEENABLED",
         &set_writelock, &show_writelock,   NULL, "Write enable drive" },
-    { MTAB_XTD|MTAB_VUN, 1, NULL, "LOCKED", 
+    { MTAB_XTD|MTAB_VUN, 1, NULL, "LOCKED",
         &set_writelock, NULL,   NULL, "Write lock drive" },
     { UNIT_8FMT + UNIT_11FMT, 0, "18b", NULL, NULL },
     { UNIT_8FMT + UNIT_11FMT, UNIT_8FMT, "12b", NULL, NULL },
@@ -274,11 +277,11 @@ DEVICE td_dev = {
 
 /* IOT routines */
 
-int32 td77 (int32 IR, int32 AC)
+int32_t td77 (int32_t IR, int32_t AC)
 {
-int32 pulse = IR & 07;
-int32 u = TDC_GETUNIT (td_cmd);                         /* get unit */
-int32 diff, t;
+int32_t pulse = IR & 07;
+int32_t u = TDC_GETUNIT (td_cmd);                       /* get unit */
+int32_t diff, t;
 
 switch (pulse) {
 
@@ -345,14 +348,14 @@ return AC;
         - schedule stop
 */
 
-t_bool td_newsa (int32 newf)
+bool td_newsa (int32_t newf)
 {
-int32 prev_mving, new_mving, prev_dir, new_dir;
+int32_t prev_mving, new_mving, prev_dir, new_dir;
 UNIT *uptr;
 
 uptr = td_dev.units + TDC_GETUNIT (newf);               /* new unit */
 if ((uptr->flags & UNIT_ATT) == 0)                      /* new unit attached? */
-    return FALSE;
+    return false;
 
 new_mving = ((newf & TDC_STPGO) != 0);                  /* new moving? */
 prev_mving = (uptr->STATE != STA_STOP);                 /* previous moving? */
@@ -362,32 +365,32 @@ prev_dir = ((uptr->STATE & STA_DIR) != 0);              /* previous dir? */
 td_mtk = 0;                                             /* mark trk reg cleared */
 
 if (!prev_mving && !new_mving)                          /* stop from stop? */
-    return FALSE;
+    return false;
 
 if (new_mving && !prev_mving) {                         /* start from stop? */
     if (td_setpos (uptr))                               /* update pos */
-        return TRUE;
+        return true;
     sim_cancel (uptr);                                  /* stop current */
     sim_activate (uptr, td_dctime - (td_dctime >> 2));  /* sched accel */
     uptr->STATE = STA_ACC | new_dir;                    /* set status */
     td_slf = td_qlf = td_qlctr = 0;                     /* clear state */
-    return FALSE;
+    return false;
     }
 
 if ((prev_mving && !new_mving) ||                       /* stop from moving? */
     (prev_dir != new_dir)) {                            /* dir chg while moving? */
     if (uptr->STATE >= STA_ACC) {                       /* not stopping? */
         if (td_setpos (uptr))                           /* update pos */
-            return TRUE;
+            return true;
         sim_cancel (uptr);                              /* stop current */
         sim_activate (uptr, td_dctime);                 /* schedule decel */
         uptr->STATE = STA_DEC | prev_dir;               /* set status */
         td_slf = td_qlf = td_qlctr = 0;                 /* clear state */
         }
-    return FALSE;
+    return false;
     }
 
-return FALSE;   
+return false;
 }
 
 /* Update DECtape position
@@ -408,15 +411,15 @@ return FALSE;
    (floating point) time, to allow save and restore of the start times.
 */
 
-t_bool td_setpos (UNIT *uptr)
+bool td_setpos (UNIT *uptr)
 {
-uint32 new_time, ut, ulin, udelt;
-int32 delta = 0;
+uint32_t new_time, ut, ulin, udelt;
+int32_t delta = 0;
 
 new_time = sim_grtime ();                               /* current time */
 ut = new_time - uptr->LASTT;                            /* elapsed time */
 if (ut == 0)                                            /* no time gone? exit */
-    return FALSE;
+    return false;
 uptr->LASTT = new_time;                                 /* update last time */
 switch (uptr->STATE & ~STA_DIR) {                       /* case on motion */
 
@@ -425,43 +428,43 @@ switch (uptr->STATE & ~STA_DIR) {                       /* case on motion */
         break;
 
     case STA_DEC:                                       /* slowing */
-        ulin = ut / (uint32) td_ltime;
+        ulin = ut / (uint32_t) td_ltime;
         udelt = td_dctime / td_ltime;
         delta = ((ulin * udelt * 2) - (ulin * ulin)) / (2 * udelt);
         break;
 
     case STA_ACC:                                       /* accelerating */
-        ulin = ut / (uint32) td_ltime;
+        ulin = ut / (uint32_t) td_ltime;
         udelt = (td_dctime - (td_dctime >> 2)) / td_ltime;
         delta = (ulin * ulin) / (2 * udelt);
         break;
 
     case STA_UTS:                                       /* at speed */
-        delta = ut / (uint32) td_ltime;
+        delta = ut / (uint32_t) td_ltime;
         break;
         }
 
 if (uptr->STATE & STA_DIR)                              /* update pos */
     uptr->pos = uptr->pos - delta;
 else uptr->pos = uptr->pos + delta;
-if (((int32) uptr->pos < 0) ||
-    ((int32) uptr->pos > (DTU_FWDEZ (uptr) + DT_EZLIN))) {
+if (((int32_t) uptr->pos < 0) ||
+    ((int32_t) uptr->pos > (DTU_FWDEZ (uptr) + DT_EZLIN))) {
     detach_unit (uptr);                                 /* off reel */
     sim_cancel (uptr);                                  /* no timing pulses */
-    return TRUE;
+    return true;
     }
-return FALSE;
+return false;
 }
 
 /* Unit service - unit is either changing speed, or it is up to speed */
 
 t_stat td_svc (UNIT *uptr)
 {
-int32 mot = uptr->STATE & ~STA_DIR;
-int32 dir = uptr->STATE & STA_DIR;
-int32 unum = uptr - td_dev.units;
-int32 su = TDC_GETUNIT (td_cmd);
-int32 mtkb, datb;
+int32_t mot = uptr->STATE & ~STA_DIR;
+int32_t dir = uptr->STATE & STA_DIR;
+int32_t unum = uptr - td_dev.units;
+int32_t su = TDC_GETUNIT (td_cmd);
+int32_t mtkb, datb;
 
 /* Motion cases
 
@@ -501,8 +504,8 @@ switch (mot) {                                          /* case on motion */
             uptr->pos = uptr->pos - 1;
         else uptr->pos = uptr->pos + 1;
         uptr->LASTT = sim_grtime ();                    /* save time */
-        if (((int32) uptr->pos < 0) ||                  /* off reel? */
-           (uptr->pos >= (((uint32) DTU_FWDEZ (uptr)) + DT_EZLIN))) {
+        if (((int32_t) uptr->pos < 0) ||                /* off reel? */
+           (uptr->pos >= (((uint32_t) DTU_FWDEZ (uptr)) + DT_EZLIN))) {
             detach_unit (uptr);
             return IORETURN (td_stopoffr, STOP_DTOFF);
             }
@@ -516,7 +519,7 @@ switch (mot) {                                          /* case on motion */
    the current data nibble (3b) is shifted into the data register.  If
    writing, the current mark track bit is shifted into the mark track
    register, the top nibble from the data register is written to tape, and
-   the data register is shifted up.  The complexity here comes from 
+   the data register is shifted up.  The complexity here comes from
    synthesizing the mark track, based on tape position, and the header data. */
 
 sim_activate (uptr, td_ltime);                          /* sched next line */
@@ -537,11 +540,11 @@ if (uptr->pos < (DT_EZLIN - DT_BFLIN))                  /* rev end zone? */
     mtkb = MTK_BIT (MTK_REV_END, uptr->pos);
 else if (uptr->pos < DT_EZLIN)                          /* rev buffer? */
     mtkb = MTK_BIT (MTK_INTER, uptr->pos);
-else if (uptr->pos < ((uint32) DTU_FWDEZ (uptr))) {     /* data zone? */
-    int32 blkno = DT_LIN2BL (uptr->pos, uptr);          /* block # */
-    int32 lineno = DT_LIN2OF (uptr->pos, uptr);         /* line # within block */
+else if (uptr->pos < ((uint32_t) DTU_FWDEZ (uptr))) {   /* data zone? */
+    int32_t blkno = DT_LIN2BL (uptr->pos, uptr);        /* block # */
+    int32_t lineno = DT_LIN2OF (uptr->pos, uptr);       /* line # within block */
     if (lineno < DT_HTLIN) {                            /* header? */
-        if ((td_cmd & TDC_RW) == 0)                     /* read? */                     
+        if ((td_cmd & TDC_RW) == 0)                     /* read? */
             datb = td_header (uptr, blkno, lineno);     /* get nibble */
         }
     else if (lineno < (DTU_LPERB (uptr) - DT_HTLIN)) {  /* data? */
@@ -557,7 +560,7 @@ else if (uptr->pos < ((uint32) DTU_FWDEZ (uptr))) {     /* data zone? */
                            (DTU_LPERB (uptr) - DT_HTLIN));
     mtkb = tdb_mtk[unum][lineno];
     }
-else if (uptr->pos < (((uint32) DTU_FWDEZ (uptr)) + DT_BFLIN))
+else if (uptr->pos < (((uint32_t) DTU_FWDEZ (uptr)) + DT_BFLIN))
     mtkb = MTK_BIT (MTK_INTER, uptr->pos);              /* fwd buffer? */
 else mtkb = MTK_BIT (MTK_FWD_END, uptr->pos);           /* fwd end zone */
 
@@ -580,9 +583,13 @@ return SCPE_OK;
         4       24-29           reverse checksum (0777777)
 */
 
-int32 td_header (UNIT *uptr, int32 blk, int32 line)
+int32_t td_header (UNIT *uptr, int32_t blk, int32_t line)
 {
-int32 nibp;
+/* Shared tape word helper signature.
+   This implementation does not use every parameter. */
+(void) uptr;
+
+int32_t nibp;
 
 switch (line) {
 
@@ -613,10 +620,10 @@ switch (line) {
    complemented).
 */
 
-int32 td_trailer (UNIT *uptr, int32 blk, int32 line)
+int32_t td_trailer (UNIT *uptr, int32_t blk, int32_t line)
 {
-int32 nibp, i, ba;
-int16 *fbuf= (int16 *) uptr->filebuf;
+int32_t nibp, i, ba;
+int16_t *fbuf= (int16_t *) uptr->filebuf;
 
 switch (line) {
 
@@ -642,11 +649,11 @@ switch (line) {
 
 /* Data read - convert block number/data line # to offset in data array */
 
-int32 td_read (UNIT *uptr, int32 blk, int32 line)
+int32_t td_read (UNIT *uptr, int32_t blk, int32_t line)
 {
-int16 *fbuf = (int16 *) uptr->filebuf;                  /* buffer */
-uint32 ba = blk * DTU_BSIZE (uptr);                     /* block base */
-int32 nibp = 3 * (DT_WSIZE - 1 - (line % DT_WSIZE));    /* nibble pos */
+int16_t *fbuf = (int16_t *) uptr->filebuf;              /* buffer */
+uint32_t ba = blk * DTU_BSIZE (uptr);                   /* block base */
+int32_t nibp = 3 * (DT_WSIZE - 1 - (line % DT_WSIZE));  /* nibble pos */
 
 ba = ba + (line / DT_WSIZE);                            /* block addr */
 return (fbuf[ba] >> nibp) & 07;                         /* get data nibble */
@@ -654,15 +661,15 @@ return (fbuf[ba] >> nibp) & 07;                         /* get data nibble */
 
 /* Data write - convert block number/data line # to offset in data array */
 
-void td_write (UNIT *uptr, int32 blk, int32 line, int32 dat)
+void td_write (UNIT *uptr, int32_t blk, int32_t line, int32_t dat)
 {
-int16 *fbuf = (int16 *) uptr->filebuf;                  /* buffer */
-uint32 ba = blk * DTU_BSIZE (uptr);                     /* block base */
-int32 nibp = 3 * (DT_WSIZE - 1 - (line % DT_WSIZE));    /* nibble pos */
+int16_t *fbuf = (int16_t *) uptr->filebuf;              /* buffer */
+uint32_t ba = blk * DTU_BSIZE (uptr);                   /* block base */
+int32_t nibp = 3 * (DT_WSIZE - 1 - (line % DT_WSIZE));  /* nibble pos */
 
 ba = ba + (line / DT_WSIZE);                            /* block addr */
 fbuf[ba] = (fbuf[ba] & ~(07 << nibp)) | (dat << nibp);  /* upd data nibble */
-uptr->WRITTEN = TRUE;
+uptr->WRITTEN = true;
 if (ba >= uptr->hwmark)                                 /* upd length */
     uptr->hwmark = ba + 1;
 return;
@@ -672,7 +679,11 @@ return;
 
 t_stat td_reset (DEVICE *dptr)
 {
-int32 i;
+/* Generic device reset signature.
+   This implementation does not use every parameter. */
+(void) dptr;
+
+int32_t i;
 UNIT *uptr;
 
 for (i = 0; i < DT_NUMDR; i++) {                        /* stop all activity */
@@ -688,7 +699,7 @@ for (i = 0; i < DT_NUMDR; i++) {                        /* stop all activity */
          }
     else {
         sim_cancel (uptr);                              /* sim reset */
-        uptr->STATE = 0;  
+        uptr->STATE = 0;
         uptr->LASTT = sim_grtime ();
         }
     }
@@ -698,7 +709,7 @@ td_csum = 0;
 return SCPE_OK;
 }
 
-/* Bootstrap routine - OS/8 only 
+/* Bootstrap routine - OS/8 only
 
    1) Read reverse until reverse end zone (mark track is complement obverse)
    2) Read forward until mark track code 031.  This is a composite code from
@@ -711,9 +722,9 @@ return SCPE_OK;
 */
 
 #define BOOT_START      07300
-#define BOOT_LEN        (sizeof (boot_rom) / sizeof (int16))
+#define BOOT_LEN        (sizeof (boot_rom) / sizeof (int16_t))
 
-static const uint16 boot_rom[] = {
+static const uint16_t boot_rom[] = {
     01312,                      /* ST,  TAD L4MT        ;=2000, reverse */
     04312,                      /*      JMS L4MT        ; rev lk for 022 */
     04312,                      /*      JMS L4MT        ; fwd lk for 031 */
@@ -743,8 +754,12 @@ static const uint16 boot_rom[] = {
     07400                       /* SCB, 7400            ; secondary boot */
     };
 
-t_stat td_boot (int32 unitno, DEVICE *dptr)
+t_stat td_boot (int32_t unitno, DEVICE *dptr)
 {
+/* Generic boot signature.
+   This implementation does not use every parameter. */
+(void) dptr;
+
 size_t i;
 
 if (unitno)
@@ -767,14 +782,14 @@ return SCPE_OK;
    Set up mark track bit array
 */
 
-t_stat td_attach (UNIT *uptr, CONST char *cptr)
+t_stat td_attach (UNIT *uptr, const char *cptr)
 {
-uint32 pdp18b[D18_NBSIZE];
-uint16 pdp11b[D18_NBSIZE], *fbuf;
-int32 i, k, mtkpb;
-int32 u = uptr - td_dev.units;
+uint32_t pdp18b[D18_NBSIZE];
+uint16_t pdp11b[D18_NBSIZE], *fbuf;
+int32_t i, k, mtkpb;
+int32_t u = uptr - td_dev.units;
 t_stat r;
-uint32 ba, sz;
+uint32_t ba, sz;
 
 r = attach_unit (uptr, cptr);                           /* attach */
 if (r != SCPE_OK)                                       /* fail? */
@@ -794,12 +809,12 @@ if ((sim_switches & SIM_SW_REST) == 0) {                /* not from rest? */
         }
     }
 uptr->capac = DTU_CAPAC (uptr);                         /* set capacity */
-uptr->filebuf = calloc (uptr->capac, sizeof (int16));
+uptr->filebuf = calloc (uptr->capac, sizeof (int16_t));
 if (uptr->filebuf == NULL) {                            /* can't alloc? */
     detach_unit (uptr);
     return SCPE_MEM;
     }
-fbuf = (uint16 *) uptr->filebuf;                        /* file buffer */
+fbuf = (uint16_t *) uptr->filebuf;                      /* file buffer */
 sim_printf ("%s%d: ", sim_dname (&td_dev), u);
 if (uptr->flags & UNIT_8FMT)
     sim_printf ("12b format");
@@ -809,16 +824,16 @@ else sim_printf ("18b/36b format");
 sim_printf (", buffering file in memory\n");
 uptr->io_flush = td_flush;
 if (uptr->flags & UNIT_8FMT)                            /* 12b? */
-    uptr->hwmark = fxread (uptr->filebuf, sizeof (uint16),
+    uptr->hwmark = fxread (uptr->filebuf, sizeof (uint16_t),
             uptr->capac, uptr->fileref);
 else {                                                  /* 16b/18b */
     for (ba = 0; ba < uptr->capac; ) {                  /* loop thru file */
         if (uptr->flags & UNIT_11FMT) {
-            k = fxread (pdp11b, sizeof (uint16), D18_NBSIZE, uptr->fileref);
+            k = fxread (pdp11b, sizeof (uint16_t), D18_NBSIZE, uptr->fileref);
             for (i = 0; i < k; i++)
                 pdp18b[i] = pdp11b[i];
             }
-        else k = fxread (pdp18b, sizeof (uint32), D18_NBSIZE, uptr->fileref);
+        else k = fxread (pdp18b, sizeof (uint32_t), D18_NBSIZE, uptr->fileref);
         if (k == 0)
             break;
         for ( ; k < D18_NBSIZE; k++)
@@ -863,47 +878,45 @@ return SCPE_OK;
 
 void td_flush (UNIT* uptr)
 {
-uint32 pdp18b[D18_NBSIZE];
-uint16 pdp11b[D18_NBSIZE], *fbuf;
-int32 i, k;
-uint32 ba;
+uint32_t pdp18b[D18_NBSIZE];
+uint16_t pdp11b[D18_NBSIZE], *fbuf;
+int32_t i, k;
+uint32_t ba;
 
 if (uptr->WRITTEN && uptr->hwmark && ((uptr->flags & UNIT_RO)== 0)) {    /* any data? */
     sim_printf ("%s: writing buffer to file: %s\n", sim_uname (uptr), uptr->filename);
     rewind (uptr->fileref);                             /* start of file */
-    fbuf = (uint16 *) uptr->filebuf;                    /* file buffer */
+    fbuf = (uint16_t *) uptr->filebuf;                  /* file buffer */
     if (uptr->flags & UNIT_8FMT)                        /* PDP8? */
-        fxwrite (uptr->filebuf, sizeof (uint16),        /* write file */
+        fxwrite (uptr->filebuf, sizeof (uint16_t),      /* write file */
             uptr->hwmark, uptr->fileref);
     else {                                              /* 16b/18b */
         for (ba = 0; ba < uptr->hwmark; ) {             /* loop thru buf */
             for (k = 0; k < D18_NBSIZE; k = k + 2) {
-                pdp18b[k] = ((uint32) (fbuf[ba] & 07777) << 6) |
-                    ((uint32) (fbuf[ba + 1] >> 6) & 077);
-                pdp18b[k + 1] = ((uint32) (fbuf[ba + 1] & 077) << 12) |
-                    ((uint32) (fbuf[ba + 2] & 07777));
+                pdp18b[k] = ((uint32_t) (fbuf[ba] & 07777) << 6) |
+                    ((uint32_t) (fbuf[ba + 1] >> 6) & 077);
+                pdp18b[k + 1] = ((uint32_t) (fbuf[ba + 1] & 077) << 12) |
+                    ((uint32_t) (fbuf[ba + 2] & 07777));
                 ba = ba + 3;
                 }                                       /* end loop blk */
             if (uptr->flags & UNIT_11FMT) {             /* 16b? */
                 for (i = 0; i < D18_NBSIZE; i++)
                     pdp11b[i] = pdp18b[i];
-                fxwrite (pdp11b, sizeof (uint16),
+                fxwrite (pdp11b, sizeof (uint16_t),
                     D18_NBSIZE, uptr->fileref);
                 }
-            else fxwrite (pdp18b, sizeof (uint32),
+            else fxwrite (pdp18b, sizeof (uint32_t),
                 D18_NBSIZE, uptr->fileref);
             }                                           /* end loop buf */
         }                                               /* end else */
     if (ferror (uptr->fileref))
         sim_perror ("I/O error");
     }
-uptr->WRITTEN = FALSE;                                  /* no longer dirty */
+uptr->WRITTEN = false;                                  /* no longer dirty */
 }
 
 t_stat td_detach (UNIT* uptr)
 {
-int u = (int)(uptr - td_dev.units);
-
 if (!(uptr->flags & UNIT_ATT))
     return SCPE_OK;
 if (uptr->hwmark && ((uptr->flags & UNIT_RO)== 0))      /* any data? */
@@ -920,9 +933,9 @@ return detach_unit (uptr);
 
 /* Set mark track code into bit array */
 
-int32 td_set_mtk (int32 code, int32 u, int32 k)
+int32_t td_set_mtk (int32_t code, int32_t u, int32_t k)
 {
-int32 i;
+int32_t i;
 
 for (i = 5; i >= 0; i--)
     tdb_mtk[u][k++] = (code >> i) & 1;
@@ -931,14 +944,19 @@ return k;
 
 /* Show position */
 
-t_stat td_show_pos (FILE *st, UNIT *uptr, int32 val, CONST void *desc)
+t_stat td_show_pos (FILE *st, UNIT *uptr, int32_t val, const void *desc)
 {
+/* Generic show modifier signature.
+   This implementation does not use every parameter. */
+(void) val;
+(void) desc;
+
 if ((uptr->flags & UNIT_ATT) == 0) return SCPE_UNATT;
 if (uptr->pos < DT_EZLIN)                               /* rev end zone? */
     fprintf (st, "Reverse end zone\n");
-else if (uptr->pos < ((uint32) DTU_FWDEZ (uptr))) {     /* data zone? */
-    int32 blkno = DT_LIN2BL (uptr->pos, uptr);          /* block # */
-    int32 lineno = DT_LIN2OF (uptr->pos, uptr);         /* line # within block */
+else if (uptr->pos < ((uint32_t) DTU_FWDEZ (uptr))) {   /* data zone? */
+    int32_t blkno = DT_LIN2BL (uptr->pos, uptr);        /* block # */
+    int32_t lineno = DT_LIN2OF (uptr->pos, uptr);       /* line # within block */
     fprintf (st, "Block %d, line %d, ", blkno, lineno);
     if (lineno < DT_HTLIN)                              /* header? */
         fprintf (st, "header cell %d, nibble %d\n",
@@ -956,5 +974,9 @@ return SCPE_OK;
 
 const char *td_description (DEVICE *dptr)
 {
+/* Generic device description signature.
+   This implementation does not use every parameter. */
+(void) dptr;
+
 return "TD8E/TU56 DECtape";
 }

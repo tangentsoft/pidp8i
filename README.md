@@ -246,12 +246,13 @@ automatically, see the [Build Setup][buildsetup] wiki page.
 
         $ sudo apt update
         $ sudo apt install build-essential libraspberrypi-dev \
-             libncurses-dev perl python3-pexpect python3-yaml \
+             libncurses-dev libpcre2-dev uuid-dev \
+             perl python3-pexpect python3-yaml \
              python3-pkg-resources
 
 Under Homebrew, such as on macOS, say instead:
 
-    $ brew install make perl python python-setuptools coreutils
+    $ brew install make perl python python-setuptools coreutils pcre2
     $ pip3 install --break-system-packages --user 'setuptools<70' pexpect pyyaml
 
 See the [OS Compatibility][othos] page for explanation of these arguments and

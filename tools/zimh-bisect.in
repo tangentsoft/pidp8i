@@ -1,0 +1,170 @@
+#!/bin/bash
+########################################################################
+# zimh-bisect - Given a partially-applied zimh-update setup, pass this
+#   script's command line args to "git bisect" then merge that new
+#   version into our PiDP-8/I variant to try the combination.
+#
+# This is the zimh-era successor to tools/simh-bisect.  The old tool
+# remains in place as a reference and rollback aid; see
+# doc/zimh-migration.md for the full story.
+#
+# Copyright © 2021-2026 Warren Young, Bill Cattey
+#
+# Permission is hereby granted, free of charge, to any person obtaining
+# a copy of this software and associated documentation files (the
+# "Software"), to deal in the Software without restriction, including
+# without limitation the rights to use, copy, modify, merge, publish,
+# distribute, sublicense, and/or sell copies of the Software, and to
+# permit persons to whom the Software is furnished to do so, subject to
+# the following conditions:
+#
+# The above copyright notice and this permission notice shall be
+# included in all copies or substantial portions of the Software.
+#
+# THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+# EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+# MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.
+# IN NO EVENT SHALL THE AUTHORS LISTED ABOVE BE LIABLE FOR ANY CLAIM,
+# DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT
+# OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE
+# OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+#
+# Except as contained in this notice, the names of the authors above
+# shall not be used in advertising or otherwise to promote the sale,
+# use or other dealings in this Software without prior written
+# authorization from those authors.
+########################################################################
+
+SRCDIR="@srcdir@"
+SRCSUBDIR="$SRCDIR/src/SIMH"
+WORKDIR="@builddir@/zimh-update-temp"
+OUR_STAGING="$WORKDIR/simh/ours"
+CURR_ZIMH_DIR="$WORKDIR/simh/curr"
+LOGFILE="$WORKDIR/output.log"
+PATCHFILE="$WORKDIR/pidp8i.patch"
+OLD_COMMIT=$(grep ^ZIMH_COMMIT "@srcdir@"/Makefile.in | cut -f2 -d=)
+
+# Ensure we have a working directory from a prior zimh-update run
+if [ ! -d "$CURR_ZIMH_DIR" ]
+then
+    cat <<ERROR
+Need $CURR_ZIMH_DIR set up.
+Try running zimh-update up to the point where it tries building things,
+then retry with this script.
+
+ERROR
+    exit 1
+fi
+
+# From here on, send all output to the log file.
+# Code based on http://stackoverflow.com/a/20564208/142454
+exec 1<&-
+exec 2<&-
+exec 1<>"$LOGFILE"
+exec 2>&1
+function say() {
+    echo "$@" >> /dev/tty
+}
+
+# Bail on errors so we don't have to test everything.
+# Code based on http://stackoverflow.com/a/185900/142454
+function error() {
+    lineno="$1"
+    message="$2"
+    code="${3:-1}"
+    if [ -n "$message" ] ; then message=": $message" ; fi
+    read -r -d '%' errmsg <<ERROR
+Error on or near line $lineno, code ${code}$message!  (See log file for
+more info: $LOGFILE)
+%
+ERROR
+    say
+    say "$errmsg"
+    say
+    exit $code
+}
+trap 'error ${LINENO}' ERR
+
+# Toss any uncommitted changes in src/SIMH and rebuild the staging tree
+# from the current OLD_COMMIT baseline.
+cd "$SRCSUBDIR/.."
+say "Reverting uncommitted changes in $SRCSUBDIR..."
+fossil revert .
+cd "@builddir@"
+
+# Rebuild the OUR_STAGING tree from OLD_COMMIT so the patch always
+# describes delta from the same baseline.
+OLD_WORKTREE="$WORKDIR/simh/old_bisect"
+if [ -d "$OLD_WORKTREE" ]
+then
+    git -C "$CURR_ZIMH_DIR" worktree remove --force "$OLD_WORKTREE" 2>/dev/null || rm -rf "$OLD_WORKTREE"
+fi
+git -C "$CURR_ZIMH_DIR" worktree add "$OLD_WORKTREE" "$OLD_COMMIT"
+rm -rf "$OUR_STAGING"
+mkdir -p "$OUR_STAGING"
+cp -r "$OLD_WORKTREE/src/core"          "$OUR_STAGING/core"
+cp -r "$OLD_WORKTREE/src/runtime"       "$OUR_STAGING/runtime"
+cp -r "$OLD_WORKTREE/src/lib"           "$OUR_STAGING/lib"
+cp -r "$OLD_WORKTREE/src/include"       "$OUR_STAGING/include"
+cp -r "$OLD_WORKTREE/simulators/PDP8"   "$OUR_STAGING/PDP8"
+rm -f "$OUR_STAGING/core/zimh_version.h"
+git -C "$CURR_ZIMH_DIR" worktree remove "$OLD_WORKTREE"
+
+# Pass args to "git bisect" to retrieve the next candidate or whatever
+# else the user wants done.
+pushd "$CURR_ZIMH_DIR"
+if git bisect log 2>&1 | grep -q 'not bisecting' ; then git bisect start ; fi
+say "Bisecting..."
+git bisect "$@"
+BISECT_COMMIT=$(git log -1 --pretty='%H')
+popd
+
+# Produce a fresh pidp8i patch from OLD_COMMIT (our local changes vs the
+# established baseline) and apply it to the bisect candidate.
+say "Producing pidp8i patch from ${OLD_COMMIT:0:8} baseline..."
+diff -ru "$OUR_STAGING" "$SRCSUBDIR" | grep -v '^Only in' > "$PATCHFILE" || true
+[ -s "$PATCHFILE" ] || error $LINENO "patch generation failed (empty patch)" 2
+
+# Overwrite src/SIMH with the bisect candidate's files.
+say "Copying ${BISECT_COMMIT:0:8} into src/SIMH/..."
+cp -r "$CURR_ZIMH_DIR/src/core/."           "$SRCSUBDIR/core/"
+cp -r "$CURR_ZIMH_DIR/src/runtime/."        "$SRCSUBDIR/runtime/"
+cp -r "$CURR_ZIMH_DIR/src/lib/."            "$SRCSUBDIR/lib/"
+cp -r "$CURR_ZIMH_DIR/src/include/."        "$SRCSUBDIR/include/"
+cp -r "$CURR_ZIMH_DIR/simulators/PDP8/."    "$SRCSUBDIR/PDP8/"
+rm -f "$SRCSUBDIR/core/zimh_version.h"
+
+# Apply our pidp8i patch to the candidate.
+patch -p0 < "$PATCHFILE"
+
+# Regenerate zimh_version.h for the candidate commit.
+NEW_MAJOR=$(grep 'set(ZIMH_VERSION_MAJOR' "$CURR_ZIMH_DIR/CMakeLists.txt" | grep -o '[0-9]\+')
+NEW_MINOR=$(grep 'set(ZIMH_VERSION_MINOR' "$CURR_ZIMH_DIR/CMakeLists.txt" | grep -o '[0-9]\+')
+NEW_PATCH=$(grep 'set(ZIMH_VERSION_PATCH' "$CURR_ZIMH_DIR/CMakeLists.txt" | grep -o '[0-9]\+')
+NEW_TWEAK=$(grep 'set(ZIMH_VERSION_TWEAK' "$CURR_ZIMH_DIR/CMakeLists.txt" | grep -o '[0-9]\+')
+NEW_DATE=$(printf '%d%02d%02d' "$NEW_MAJOR" "$NEW_MINOR" "$NEW_PATCH")
+NEW_VERSION="$NEW_MAJOR.$NEW_MINOR.$NEW_PATCH"
+cat > "$SRCSUBDIR/core/zimh_version.h" <<VHEADER
+/* zimh_version.h - pre-generated from cmake/zimh_version.h.in for the
+   vendored zimh commit tracked by this source tree.
+   Regenerated by tools/zimh-bisect for each bisect candidate. */
+#ifndef ZIMH_VERSION_H_
+#define ZIMH_VERSION_H_ 0
+
+#define ZIMH_VERSION_MAJOR $NEW_MAJOR
+#define ZIMH_VERSION_MINOR $NEW_MINOR
+#define ZIMH_VERSION_PATCH $NEW_PATCH
+#define ZIMH_VERSION_TWEAK $NEW_TWEAK
+#define ZIMH_VERSION_DATE $NEW_DATE
+#define ZIMH_VERSION "$NEW_VERSION"
+
+#endif /* ZIMH_VERSION_H_ */
+VHEADER
+
+# Rebuild the simulator.
+exec 1<&-
+exec 1<>/dev/tty
+echo "Patch appears to have applied cleanly.  Attempting a rebuild..."
+touch "$SRCSUBDIR/core/scp.c"
+make reconfig
+exec tools/mmake bin/pidp8i-sim

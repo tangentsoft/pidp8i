@@ -1,0 +1,251 @@
+#!/bin/bash
+########################################################################
+# zimh-update - Attempt to automatically merge in the latest upstream
+#	zimh changes from the GitHub repository.
+#
+# This is the zimh-era successor to tools/simh-update.  The old tool
+# remains in place as a reference and rollback aid; see
+# doc/zimh-migration.md for the full story.
+#
+# Copyright © 2017-2026 Warren Young, Bill Cattey
+#
+# Permission is hereby granted, free of charge, to any person obtaining
+# a copy of this software and associated documentation files (the
+# "Software"), to deal in the Software without restriction, including
+# without limitation the rights to use, copy, modify, merge, publish,
+# distribute, sublicense, and/or sell copies of the Software, and to
+# permit persons to whom the Software is furnished to do so, subject to
+# the following conditions:
+#
+# The above copyright notice and this permission notice shall be
+# included in all copies or substantial portions of the Software.
+#
+# THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+# EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+# MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.
+# IN NO EVENT SHALL THE AUTHORS LISTED ABOVE BE LIABLE FOR ANY CLAIM,
+# DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT
+# OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE
+# OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+#
+# Except as contained in this notice, the names of the authors above
+# shall not be used in advertising or otherwise to promote the sale,
+# use or other dealings in this Software without prior written
+# authorization from those authors.
+########################################################################
+
+SRCDIR="@srcdir@"
+SRCSUBDIR="$SRCDIR/src/SIMH"
+PRGNAME="$(basename "$0")"
+WORKDIR="@builddir@/$PRGNAME-temp"
+OLD_WORKTREE="$WORKDIR/simh/old"       # zimh at OLD_COMMIT; same subdir names as src/SIMH
+OUR_STAGING="$WORKDIR/simh/ours"       # mirrored staging tree for diff
+CURR_ZIMH_DIR="$WORKDIR/simh/curr"     # live zimh clone
+LOGFILE="$WORKDIR/output.log"
+PATCHFILE="$WORKDIR/pidp8i.patch"
+OLD_COMMIT=$(grep ^ZIMH_COMMIT "@srcdir@"/Makefile.in | cut -f2 -d=)
+
+# Our src/SIMH/ mirrors zimh's source layout:
+#   src/SIMH/core/    <->  zimh src/core/
+#   src/SIMH/runtime/ <->  zimh src/runtime/
+#   src/SIMH/lib/     <->  zimh src/lib/
+#   src/SIMH/include/ <->  zimh src/include/
+#   src/SIMH/PDP8/    <->  zimh simulators/PDP8/
+
+# If we don't have the Git worktree sub-command, bail early.
+if ! git help worktree &> /dev/null
+then
+    cat <<ERROR
+Sorry, this must be run on a system with the "git worktree" feature,
+which first shipped in Git 2.5.
+
+ERROR
+    exit 1
+fi
+
+# Set up working directory
+mkdir -p "$WORKDIR"
+
+# From here on, send all output to the log file.
+# Code based on http://stackoverflow.com/a/20564208/142454
+exec 1<&-
+exec 2<&-
+exec 1<>"$LOGFILE"
+exec 2>&1
+function say() {
+    echo "$@" >> /dev/tty
+}
+
+# Bail on errors so we don't have to test everything.
+# Code based on http://stackoverflow.com/a/185900/142454
+function error() {
+    lineno="$1"
+    message="$2"
+    code="${3:-1}"
+    if [ -n "$message" ] ; then message=": $message" ; fi
+    read -r -d '%' errmsg <<ERROR
+Error on or near line $lineno, code ${code}$message!  (See log file for
+more info: $LOGFILE)
+%
+ERROR
+    say
+    say "$errmsg"
+    say
+    exit $code
+}
+trap 'error ${LINENO}' ERR
+
+# Deal with uncommitted changes in $SRCSUBDIR
+cd "$SRCSUBDIR/.."		# we need the SIMH/ prefix to do this test properly!
+if [ $(fossil status | grep '^EDITED.*SIMH/' | wc -l) -gt 0 ]
+then
+    if [ "$1" = "-f" ]
+    then
+        say "Tossing uncommitted changes in $SRCSUBDIR..."
+        fossil revert $(fossil status | grep '^EDITED.*SIMH/' | cut -f 2- -d' ')
+        shift
+    else
+        read -r -d '%' errmsg <<ERROR
+Cowardly refusing to update zimh to the current upstream version while
+there are uncommitted changes in $SRCSUBDIR.  Say
+
+    make zimh-update-f
+
+or pass -f to force those changes to be tossed.
+%
+ERROR
+        say
+        say "$errmsg"
+        say
+        exit 3
+    fi
+fi
+cd "@builddir@"
+
+# Clone or reuse the zimh repository
+say "Retrieving upstream zimh..."
+mkdir -p "$(dirname "$CURR_ZIMH_DIR")"
+if [ -d "$CURR_ZIMH_DIR/.git" ]
+then
+    say "(Reusing existing clone in $CURR_ZIMH_DIR)"
+    git -C "$CURR_ZIMH_DIR" fetch origin
+    git -C "$CURR_ZIMH_DIR" checkout master
+    git -C "$CURR_ZIMH_DIR" merge --ff-only origin/master
+else
+    git clone https://github.com/pmetzger/zimh.git "$CURR_ZIMH_DIR"
+fi
+
+NEW_COMMIT=$(git -C "$CURR_ZIMH_DIR" log -1 --pretty='%H')
+NEW_COMMIT_DATE=$(git -C "$CURR_ZIMH_DIR" log -1 --pretty='%aI')
+say "Pulled ${NEW_COMMIT:0:8} as curr, authored ${NEW_COMMIT_DATE}; prev is ${OLD_COMMIT:0:8}."
+
+if [ "$NEW_COMMIT" = "$OLD_COMMIT" ]
+then
+    say "Already at tip (${OLD_COMMIT:0:8}); nothing to update."
+    exit 0
+fi
+
+# Create a worktree at the old baseline commit so we can extract its files.
+# Clean up any stale worktree from a previous run first.
+if [ -d "$OLD_WORKTREE" ]
+then
+    git -C "$CURR_ZIMH_DIR" worktree remove --force "$OLD_WORKTREE" 2>/dev/null || rm -rf "$OLD_WORKTREE"
+fi
+git -C "$CURR_ZIMH_DIR" worktree add "$OLD_WORKTREE" "$OLD_COMMIT"
+
+# Build the staging tree (OUR_STAGING) that mirrors our src/SIMH/ layout,
+# populated from the old baseline.  The directory names in OUR_STAGING match
+# src/SIMH/ so that diff paths align correctly.
+rm -rf "$OUR_STAGING"
+mkdir -p "$OUR_STAGING"
+cp -r "$OLD_WORKTREE/src/core"          "$OUR_STAGING/core"
+cp -r "$OLD_WORKTREE/src/runtime"       "$OUR_STAGING/runtime"
+cp -r "$OLD_WORKTREE/src/lib"           "$OUR_STAGING/lib"
+cp -r "$OLD_WORKTREE/src/include"       "$OUR_STAGING/include"
+cp -r "$OLD_WORKTREE/simulators/PDP8"   "$OUR_STAGING/PDP8"
+
+# zimh_version.h is cmake-generated (not in zimh's src/core/ directly);
+# remove it from staging so it doesn't produce a spurious diff hunk.
+rm -f "$OUR_STAGING/core/zimh_version.h"
+
+git -C "$CURR_ZIMH_DIR" worktree remove "$OLD_WORKTREE"
+
+# Remove untracked files from src/SIMH so they don't appear as spurious
+# "Only in" output from diff.
+fossil extra | grep 'src/SIMH/' | grep -v 'zimh_version\.h' | while read extra
+do
+    rm -f "$SRCDIR/$extra"
+done
+
+# Produce a patch file capturing our pidp8i additions vs the old baseline.
+# diff(1) may return non-zero when trees differ; we treat a non-empty
+# patch file as success.
+say "Producing pidp8i patch from ${OLD_COMMIT:0:8} baseline..."
+if ! diff -ru "$OUR_STAGING" "$SRCSUBDIR" | grep -v '^Only in' > "$PATCHFILE" &&
+        [ ! -s "$PATCHFILE" ]
+then
+    error $LINENO "patch generation failed" 2
+fi
+
+# Overwrite our src/SIMH/{subdir} files with the new upstream versions.
+say "Copying new zimh files (${NEW_COMMIT:0:8}) into src/SIMH/..."
+cp -r "$CURR_ZIMH_DIR/src/core/."           "$SRCSUBDIR/core/"
+cp -r "$CURR_ZIMH_DIR/src/runtime/."        "$SRCSUBDIR/runtime/"
+cp -r "$CURR_ZIMH_DIR/src/lib/."            "$SRCSUBDIR/lib/"
+cp -r "$CURR_ZIMH_DIR/src/include/."        "$SRCSUBDIR/include/"
+cp -r "$CURR_ZIMH_DIR/simulators/PDP8/."    "$SRCSUBDIR/PDP8/"
+
+# zimh_version.h is NOT in zimh's src/core/; it is cmake-generated.
+# Remove it now; we regenerate it below from the new commit's CMakeLists.txt.
+rm -f "$SRCSUBDIR/core/zimh_version.h"
+
+# Apply the pidp8i patch to the new upstream files.
+say "Applying pidp8i patch to new baseline..."
+patch -p0 < "$PATCHFILE"
+
+# Regenerate zimh_version.h from the new commit's CMakeLists.txt.
+# zimh uses CalVer: MAJOR.MINOR.PATCH is set in the top-level CMakeLists.txt.
+say "Regenerating zimh_version.h..."
+NEW_MAJOR=$(grep 'set(ZIMH_VERSION_MAJOR' "$CURR_ZIMH_DIR/CMakeLists.txt" | grep -o '[0-9]\+')
+NEW_MINOR=$(grep 'set(ZIMH_VERSION_MINOR' "$CURR_ZIMH_DIR/CMakeLists.txt" | grep -o '[0-9]\+')
+NEW_PATCH=$(grep 'set(ZIMH_VERSION_PATCH' "$CURR_ZIMH_DIR/CMakeLists.txt" | grep -o '[0-9]\+')
+NEW_TWEAK=$(grep 'set(ZIMH_VERSION_TWEAK' "$CURR_ZIMH_DIR/CMakeLists.txt" | grep -o '[0-9]\+')
+NEW_DATE=$(printf '%d%02d%02d' "$NEW_MAJOR" "$NEW_MINOR" "$NEW_PATCH")
+NEW_VERSION="$NEW_MAJOR.$NEW_MINOR.$NEW_PATCH"
+cat > "$SRCSUBDIR/core/zimh_version.h" <<VHEADER
+/* zimh_version.h - pre-generated from cmake/zimh_version.h.in for the
+   vendored zimh commit tracked by this source tree.
+   Regenerated by tools/zimh-update when bumping the zimh baseline. */
+#ifndef ZIMH_VERSION_H_
+#define ZIMH_VERSION_H_ 0
+
+#define ZIMH_VERSION_MAJOR $NEW_MAJOR
+#define ZIMH_VERSION_MINOR $NEW_MINOR
+#define ZIMH_VERSION_PATCH $NEW_PATCH
+#define ZIMH_VERSION_TWEAK $NEW_TWEAK
+#define ZIMH_VERSION_DATE $NEW_DATE
+#define ZIMH_VERSION "$NEW_VERSION"
+
+#endif /* ZIMH_VERSION_H_ */
+VHEADER
+
+# Update ZIMH_COMMIT and ZIMH_VERSION in Makefile.in.
+sed -e "s/^ZIMH_COMMIT=.*/ZIMH_COMMIT=$NEW_COMMIT/" \
+    -e "s/^ZIMH_VERSION=.*/ZIMH_VERSION=$NEW_VERSION/" \
+    "@srcdir@/Makefile.in" > "@srcdir@/Makefile.in.tmp"
+mv "@srcdir@/Makefile.in.tmp" "@srcdir@/Makefile.in"
+
+# Rebuild.  Force scp.c to recompile so the new version string bakes in.
+say "Patch applied cleanly.  Attempting a rebuild..."
+touch "$SRCSUBDIR/core/scp.c"
+make reconfig
+tools/mmake
+
+# Restore stdout and let the human test it
+say "Build completed without error.  Running default bootscript to test it..."
+say
+say "(Nuke $WORKDIR when finished.)"
+say
+exec 1<&-
+exec 1<>/dev/tty
+exec make run

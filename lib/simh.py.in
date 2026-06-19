@@ -326,7 +326,7 @@ class Simh:
 
         # Wait for the simulator's startup message.
         if not self.try_wait(
-            "PDP-8 simulator Open SIMH V.*git commit id: [0-9a-f]", 10
+            "PDP-8 simulator ZIMH [0-9]+\\.[0-9]+\\.[0-9]+", 10
         ):
             raise RuntimeError("Simulator failed to start")
 

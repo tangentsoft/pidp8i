@@ -34,20 +34,22 @@
    30-Mar-98    RMS     Added RIM loader as PTR bootstrap
 */
 
+#include <stdint.h>
+
 #include "pdp8_defs.h"
 
-extern int32 int_req, int_enable, dev_done, stop_inst;
+extern int32_t int_req, int_enable, dev_done, stop_inst;
 
-int32 ptr_stopioe = 0, ptp_stopioe = 0;                 /* stop on error */
+int32_t ptr_stopioe = 0, ptp_stopioe = 0;               /* stop on error */
 
-int32 ptr (int32 IR, int32 AC);
-int32 ptp (int32 IR, int32 AC);
+int32_t ptr (int32_t IR, int32_t AC);
+int32_t ptp (int32_t IR, int32_t AC);
 t_stat ptr_svc (UNIT *uptr);
 t_stat ptp_svc (UNIT *uptr);
 t_stat ptr_reset (DEVICE *dptr);
 t_stat ptp_reset (DEVICE *dptr);
-t_stat ptp_attach (UNIT *uptr, CONST char *cptr);
-t_stat ptr_boot (int32 unitno, DEVICE *dptr);
+t_stat ptp_attach (UNIT *uptr, const char *cptr);
+t_stat ptr_boot (int32_t unitno, DEVICE *dptr);
 const char *ptr_description (DEVICE *dptr);
 const char *ptp_description (DEVICE *dptr);
 
@@ -132,7 +134,7 @@ DEVICE ptp_dev = {
 
 /* Paper tape reader: IOT routine */
 
-int32 ptr (int32 IR, int32 AC)
+int32_t ptr (int32_t IR, int32_t AC)
 {
 switch (IR & 07) {                                      /* decode IR<9:11> */
 
@@ -142,11 +144,11 @@ switch (IR & 07) {                                      /* decode IR<9:11> */
         return AC;
 
     case 1:                                             /* RSF */
-        return (dev_done & INT_PTR)? IOT_SKP + AC: AC;  
+        return (dev_done & INT_PTR)? IOT_SKP + AC: AC;
 
     case 6:                                             /* RFC!RRB */
         sim_activate (&ptr_unit, ptr_unit.wait);        /* activate */
-        /* fall through */
+        FALLTHROUGH;
     case 2:                                             /* RRB */
         dev_done = dev_done & ~INT_PTR;                 /* clear flag */
         int_req = int_req & ~INT_PTR;                   /* clear int req */
@@ -167,7 +169,11 @@ switch (IR & 07) {                                      /* decode IR<9:11> */
 
 t_stat ptr_svc (UNIT *uptr)
 {
-int32 temp;
+/* Generic unit service signature.
+   This implementation does not use every parameter. */
+(void) uptr;
+
+int32_t temp;
 
 if ((ptr_unit.flags & UNIT_ATT) == 0)                   /* attached? */
     return IORETURN (ptr_stopioe, SCPE_UNATT);
@@ -192,6 +198,10 @@ return SCPE_OK;
 
 t_stat ptr_reset (DEVICE *dptr)
 {
+/* Generic device reset signature.
+   This implementation does not use every parameter. */
+(void) dptr;
+
 ptr_unit.buf = 0;
 dev_done = dev_done & ~INT_PTR;                         /* clear done, int */
 int_req = int_req & ~INT_PTR;
@@ -202,7 +212,7 @@ return SCPE_OK;
 
 /* Paper tape punch: IOT routine */
 
-int32 ptp (int32 IR, int32 AC)
+int32_t ptp (int32_t IR, int32_t AC)
 {
 switch (IR & 07) {                                      /* decode IR<9:11> */
 
@@ -222,6 +232,7 @@ switch (IR & 07) {                                      /* decode IR<9:11> */
     case 6:                                             /* PLS */
         dev_done = dev_done & ~INT_PTP;                 /* clear flag */
         int_req = int_req & ~INT_PTP;                   /* clear int req */
+        FALLTHROUGH;
     case 4:                                             /* PPC */
         ptp_unit.buf = AC & 0377;                       /* load punch buf */
         sim_activate (&ptp_unit, ptp_unit.wait);        /* activate unit */
@@ -236,6 +247,10 @@ switch (IR & 07) {                                      /* decode IR<9:11> */
 
 t_stat ptp_svc (UNIT *uptr)
 {
+/* Generic unit service signature.
+   This implementation does not use every parameter. */
+(void) uptr;
+
 dev_done = dev_done | INT_PTP;                          /* set done */
 int_req = INT_UPDATE;                                   /* update interrupts */
 if ((ptp_unit.flags & UNIT_ATT) == 0)                   /* attached? */
@@ -253,6 +268,10 @@ return SCPE_OK;
 
 t_stat ptp_reset (DEVICE *dptr)
 {
+/* Generic device reset signature.
+   This implementation does not use every parameter. */
+(void) dptr;
+
 ptp_unit.buf = 0;
 dev_done = dev_done & ~INT_PTP;                         /* clear done, int */
 int_req = int_req & ~INT_PTP;
@@ -263,7 +282,7 @@ return SCPE_OK;
 
 /* Attach routine */
 
-t_stat ptp_attach (UNIT *uptr, CONST char *cptr)
+t_stat ptp_attach (UNIT *uptr, const char *cptr)
 {
 sim_switches |= SWMASK ('A');   /* Default to Append to existing file */
 return attach_unit (uptr, cptr);
@@ -272,9 +291,9 @@ return attach_unit (uptr, cptr);
 /* Bootstrap routine */
 
 #define BOOT_START 07756
-#define BOOT_LEN (sizeof (boot_rom) / sizeof (int16))
+#define BOOT_LEN (sizeof (boot_rom) / sizeof (int16_t))
 
-static const uint16 boot_rom[] = {
+static const uint16_t boot_rom[] = {
     06014,                      /* 7756, RFC */
     06011,                      /* 7757, LOOP, RSF */
     05357,                      /* JMP .-1 */
@@ -295,10 +314,15 @@ static const uint16 boot_rom[] = {
     05301                       /* 7777, JMP 7701 */
     };
 
-t_stat ptr_boot (int32 unitno, DEVICE *dptr)
+t_stat ptr_boot (int32_t unitno, DEVICE *dptr)
 {
+/* Generic boot signature.
+   This implementation does not use every parameter. */
+(void) unitno;
+(void) dptr;
+
 size_t i;
-extern uint16 M[];
+extern uint16_t M[];
 
 if (ptr_dib.dev != DEV_PTR)                             /* only std devno */
     return STOP_NOTSTD;
@@ -310,10 +334,18 @@ return SCPE_OK;
 
 const char *ptr_description (DEVICE *dptr)
 {
+/* Generic device description signature.
+   This implementation does not use every parameter. */
+(void) dptr;
+
 return "PC8E paper tape reader";
 }
 
 const char *ptp_description (DEVICE *dptr)
 {
+/* Generic device description signature.
+   This implementation does not use every parameter. */
+(void) dptr;
+
 return "PC8E paper tape punch";
 }

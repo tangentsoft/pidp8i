@@ -33,17 +33,19 @@
    30-May-02    RMS     Widened POS to 32b
 */
 
+#include <stdint.h>
+
 #include "pdp8_defs.h"
 
-extern int32 int_req, int_enable, dev_done, stop_inst;
+extern int32_t int_req, int_enable, dev_done, stop_inst;
 
-int32 lpt_err = 0;                                      /* error flag */
-int32 lpt_stopioe = 0;                                  /* stop on error */
+int32_t lpt_err = 0;                                    /* error flag */
+int32_t lpt_stopioe = 0;                                /* stop on error */
 
-int32 lpt (int32 IR, int32 AC);
+int32_t lpt (int32_t IR, int32_t AC);
 t_stat lpt_svc (UNIT *uptr);
 t_stat lpt_reset (DEVICE *dptr);
-t_stat lpt_attach (UNIT *uptr, CONST char *cptr);
+t_stat lpt_attach (UNIT *uptr, const char *cptr);
 t_stat lpt_detach (UNIT *uptr);
 const char *lpt_description (DEVICE *dptr);
 
@@ -91,7 +93,7 @@ DEVICE lpt_dev = {
 
 /* IOT routine */
 
-int32 lpt (int32 IR, int32 AC)
+int32_t lpt (int32_t IR, int32_t AC)
 {
 switch (IR & 07) {                                      /* decode IR<9:11> */
 
@@ -115,6 +117,7 @@ switch (IR & 07) {                                      /* decode IR<9:11> */
         dev_done = dev_done & ~INT_LPT;                 /* clear flag */
         int_req = int_req & ~INT_LPT;                   /* clear int req */
 
+        FALLTHROUGH;
     case 4:                                             /* PSTB */
         lpt_unit.buf = AC & 0177;                       /* load buffer */
         if ((lpt_unit.buf == 015) || (lpt_unit.buf == 014) ||
@@ -163,6 +166,10 @@ return SCPE_OK;
 
 t_stat lpt_reset (DEVICE *dptr)
 {
+/* Generic device reset signature.
+   This implementation does not use every parameter. */
+(void) dptr;
+
 lpt_unit.buf = 0;
 dev_done = dev_done & ~INT_LPT;                         /* clear done, int */
 int_req = int_req & ~INT_LPT;
@@ -174,7 +181,7 @@ return SCPE_OK;
 
 /* Attach routine */
 
-t_stat lpt_attach (UNIT *uptr, CONST char *cptr)
+t_stat lpt_attach (UNIT *uptr, const char *cptr)
 {
 t_stat reason;
 
@@ -194,5 +201,9 @@ return detach_unit (uptr);
 
 const char *lpt_description (DEVICE *dptr)
 {
+/* Generic description signature.
+   This implementation does not use every parameter. */
+(void) dptr;
+
 return "LP8E line printer";
 }
