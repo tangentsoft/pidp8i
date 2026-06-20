@@ -310,7 +310,7 @@ PRECIOUS_INFILES = \
     @srcdir@/src/Makefile.in \
     @srcdir@/src/cc8/Makefile.in \
     @srcdir@/src/SIMH/Makefile.in \
-    @srcdir@/src/SIMH/PDP8/Makefile.in
+    @srcdir@/src/SIMH/simulators/PDP8/Makefile.in
 INFILES = \
 	@srcdir@/tools/os8-progtest.in \
 	@srcdir@/bin/os8pkg.in \
