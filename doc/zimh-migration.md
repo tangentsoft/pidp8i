@@ -120,6 +120,24 @@ The `FALLTHROUGH` macro is defined in `src/SIMH/include/c_attrs.h`
 to `[[fallthrough]]` (C23), `__attribute__((fallthrough))` (GCC/Clang),
 or `((void)0)` — suppresses `-Wimplicit-fallthrough`, no functional effect.
 
+### pidp8i source compatibility with zimh types
+
+zimh removed the legacy SIMH type aliases (`uint8`, `uint16`, `uint32`,
+`int32`, `int16`, `t_bool`, `TRUE`, `FALSE`) in favour of standard C99
+types. `src/SIMH/core/sim_defs.h` no longer defines them.
+
+Any pidp8i source file that includes `sim_defs.h` (directly or via
+`pdp8_defs.h`) must use the C99 equivalents. Files updated:
+
+- `src/pidp8i/main.c.in` — run through `tools/zimh-modernize-types`
+- `src/pidp8i/gpio-ils.c` — `uint8` → `uint8_t` (3 occurrences)
+
+Also, `src/pidp8i/main.c.in` included `<PDP8/pdp8_defs.h>` using a
+relative path that assumed a flat `src/SIMH/PDP8/` layout (made
+reachable by trunk's `-I @srcdir@/src/SIMH` flag). After the move to
+`src/SIMH/simulators/PDP8/`, that directory is directly in the include
+path, so the include is now simply `<pdp8_defs.h>`.
+
 ### Porting `scp.c`
 
 zimh split the old `scp.c` into 9 files plus `main.c`. Our pidp8i

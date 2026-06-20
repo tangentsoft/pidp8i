@@ -145,7 +145,7 @@ void gpio_core (int* terminate)
 
     // Brightness target for each LED, updated at the start of each PWM
     // cycle when we get fresh "on" counts from the CPU thread.
-    uint8 br_targets[NLEDROWS][NCOLS];
+    uint8_t br_targets[NLEDROWS][NCOLS];
     memset(br_targets, 0, sizeof (br_targets));
 
 
@@ -219,7 +219,7 @@ void gpio_core (int* terminate)
         for (int row = 0; row < NLEDROWS; ++row) {
             //size_t *prow = pdis_paint->on[row];
             for (int col = 0; col < NCOLS; ++col) {
-                uint8 br_target = br_targets[row][col];
+                uint8_t br_target = br_targets[row][col];
                 float *p = brightness[row]+col;
                 if (*p <= br_target) {
                     *p += (br_target - *p) * RISING_FACTOR;
@@ -254,7 +254,7 @@ void gpio_core (int* terminate)
              for (size_t row = 0; row < NLEDROWS; ++row) {
                 // Output 0 (CLR) for LEDs in this row which should be on
                 // size_t *prow = pdis_paint->on[row];
-                uint8 br[ NCOLS ];
+                uint8_t br[ NCOLS ];
 
                 // for each row, perfrom one PWM cycle
 

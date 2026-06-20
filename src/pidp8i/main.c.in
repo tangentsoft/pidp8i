@@ -33,7 +33,7 @@
 
 #include "pidp8i.h"
 
-#include <PDP8/pdp8_defs.h>
+#include <pdp8_defs.h>
 
 #include <assert.h>
 #include <dirent.h> // for USB stick searching
@@ -114,7 +114,7 @@ static const char* get_this_executable_path ()
 
 
 //// build_pidp8i_scp_cmd //////////////////////////////////////////////
-// If insert_scp_cmd is nonzero, we return the corresponding SCP command 
+// If insert_scp_cmd is nonzero, we return the corresponding SCP command
 // we want run to make the simulator do something else.
 
 char *build_pidp8i_scp_cmd (char *cbuf, size_t cbufsize)
@@ -137,10 +137,10 @@ char *build_pidp8i_scp_cmd (char *cbuf, size_t cbufsize)
             // IF=0 assumes the tape device is TC08 and IF=3 TD8E, we'd
             // get a device 77 conflict without this dance.
             const char* self_path = get_this_executable_path ();
-            extern t_stat detach_all (int32 start, t_bool shutdown);
+            extern t_stat detach_all (int32_t start, bool shutdown);
             extern int use_pidp8i_extensions;
             printf ("Relaunching %s with %s...\r\n", self_path, script_path);
-            detach_all (0, TRUE);
+            detach_all (0, true);
             printf ("All devices detached...\r\n");
             if (use_pidp8i_extensions) {
                 stop_pidp8i_gpio_thread ();
@@ -192,7 +192,7 @@ char *build_pidp8i_scp_cmd (char *cbuf, size_t cbufsize)
 
 //// set_pidp8i_led ////////////////////////////////////////////////////
 // Sets the current state for a single LED at the given row and column
-// on the PiDP-8/I PCB.  Also increments the LED on-count value for 
+// on the PiDP-8/I PCB.  Also increments the LED on-count value for
 // that LED.
 //
 // You may say, "You can't just use the C postincrement operator here!
@@ -224,7 +224,7 @@ static inline void set_pidp8i_led (display *pd, size_t row, size_t col)
 // updates spread over both displays.
 
 static inline void set_pidp8i_row_leds (display *pd, size_t row,
-        uint16 state)
+        uint16_t state)
 {
     size_t *prow = pd->on[row];
     pd->curr[row] = state;
@@ -245,7 +245,7 @@ static inline void set_pidp8i_row_leds (display *pd, size_t row,
 // but we do take a column parameter so we can generalize for IF & DF.
 
 static inline void set_3_pidp8i_leds (display *pd, size_t col,
-        uint16 state)
+        uint16_t state)
 {
     static const int row = 7;       // DF and IF are on row 6
     size_t *prow = pd->on[row];
@@ -261,7 +261,7 @@ static inline void set_3_pidp8i_leds (display *pd, size_t col,
 // Like set_3... but for the 5-bit SC register.  Because it's only used
 // for that purpose, we don't need the col parameter.
 
-static inline void set_5_pidp8i_leds (display *pd, uint16 state)
+static inline void set_5_pidp8i_leds (display *pd, uint16_t state)
 {
     static const int row = 6;       // SC is on row 6
     size_t *prow = pd->on[row];
@@ -289,9 +289,9 @@ size_t get_pidp8i_initial_max_skips (size_t updates_per_sec)
         REG *pslr   = find_reg ("THROT_SLEEP_TIME", NULL, pthrot);
         if (ptyper && pvalr && pslr) {
             extern int suppressILS;
-            uint32 *ptype = ptyper->loc;
-            uint32 *pval  =  pvalr->loc;
-            uint32 *psl   =  pslr->loc;
+            uint32_t *ptype = ptyper->loc;
+            uint32_t *pval  =  pvalr->loc;
+            uint32_t *psl   =  pslr->loc;
             double ips = 0.0;
             switch (*ptype) {
                 case SIM_THROT_MCYC: ips = *pval * 1e6; break;
@@ -341,9 +341,9 @@ void set_pidp8i_leds (uint32_t sPC, uint32_t sMA, uint32_t sMB,
     ++pd->cycle_count;
 
     // Rows 0-4, easy cases: single-register LED strings.
-    // 
+    //
     // The values passed for rows 1 and 2 are non-obvious.  See the code
-    // calling us from ../SIMH/PDP8/pdp8_cpu.c for details.
+    // calling us from ../SIMH/simulators/PDP8/pdp8_cpu.c for details.
     set_pidp8i_row_leds (pd, 0, sPC);
     set_pidp8i_row_leds (pd, 1, sMA);
     set_pidp8i_row_leds (pd, 2, sMB);
@@ -353,7 +353,7 @@ void set_pidp8i_leds (uint32_t sPC, uint32_t sMA, uint32_t sMB,
 #if 0   // debugging
     static time_t last = 0, now;
     if (time(&now) != last) {
-        uint16* pcurr = pd->curr;
+        uint16_t* pcurr = pd->curr;
         printf("\r\nSET: [PC:%04o] [MA:%04o] [MB:%04o] [AC:%04o] [MQ:%04o]",
                 pcurr[0], pcurr[1], pcurr[2], pcurr[3], pcurr[4]);
         last = now;
@@ -363,7 +363,7 @@ void set_pidp8i_leds (uint32_t sPC, uint32_t sMA, uint32_t sMB,
     // Row 5a: instruction type column, decoded from high octal
     // digit of IR value
     pd->curr[5] = 0;
-    uint16 inst_type = sIR & 07000;
+    uint16_t inst_type = sIR & 07000;
     switch (inst_type) {
         case 00000: set_pidp8i_led (pd, 5, 11); break; // 000 AND
         case 01000: set_pidp8i_led (pd, 5, 10); break; // 001 TAD
@@ -500,7 +500,7 @@ static void mount_usb_stick_file (int devNo, char *devCode)
             char sAttachCmd[CBUFSIZE] = { '\0' };
             snprintf (sAttachCmd, sizeof(sAttachCmd), "%s %s",
                     devCode, sFoundFile);
-            t_stat scpCode = attach_cmd ((int32) 0, sAttachCmd);
+            t_stat scpCode = attach_cmd ((int32_t) 0, sAttachCmd);
             if (scpCode == SCPE_OK) {
                 // add file to mount list
                 strncpy (mountedFiles[devNo], sFoundFile, CBUFSIZE);
@@ -557,7 +557,7 @@ static pidp8i_flow_t handle_sing_step_special_cases ()
             // The bit complement is because closed DF switches show
             // as 0, because they're dragging the pull-up down, but
             // we want those treated as 1s, and vice versa.
-            uint16_t css1 = ~switchstatus[1]; 
+            uint16_t css1 = ~switchstatus[1];
             int swDevice = (css1 & SS1_DF_ALL) >> 9;
             if (swDevice) {
                 char swDevCode[4] = { '\0' };
@@ -646,9 +646,9 @@ static pidp8i_flow_t handle_sing_step_special_cases ()
 // The simulator passes in pointers to PDP-8 registers we may modify as
 // a side effect of handling these switches.
 
-pidp8i_flow_t handle_flow_control_switches (uint16* pM, uint16 memcapacity,
-    uint32 *pPC, uint32 *pMA, int32 *pMB, int32 *pLAC, int32 *pIF,
-    int32 *pDF, int16* pnext_Major_State, int32* pint_req)
+pidp8i_flow_t handle_flow_control_switches (uint16_t* pM, uint16_t memcapacity,
+    uint32_t *pPC, uint32_t *pMA, int32_t *pMB, int32_t *pLAC, int32_t *pIF,
+    int32_t *pDF, int16_t* pnext_Major_State, int32_t* pint_req)
 {
     // Exit early if the blink thread has not attached itself to the GPIO
     // peripheral in the Pi, since that means we cannot safely interpret the
@@ -693,7 +693,7 @@ pidp8i_flow_t handle_flow_control_switches (uint16* pM, uint16 memcapacity,
         // null but not crashing on *pIB being a null pointer. This is why
         // there needs to be the "if (IB == -1)" TSS-8 patch in pdp8_cpu.c
         // When these two lines are resolved, the TSS-8 patch should be removed
-        int32* pIB = pibr ? pibr->loc : 0 /* force segfault on err */ ;
+        int32_t* pIB = pibr ? pibr->loc : 0 /* force segfault on err */ ;
         *pIB = *pIF;
 
         *pnext_Major_State = 1;// START always begins with Fetch state
@@ -726,7 +726,7 @@ pidp8i_flow_t handle_flow_control_switches (uint16* pM, uint16 memcapacity,
         // Copy SR into PC.  Have to flip the bits because GPIO gives
         // 0 for a closed switch and 1 for open, opposite what we want.
         *pPC = (~switchstatus[0]) & 07777;
-                               
+
         // Copy DF switch settings to DF register
         //
         // The shift is because the DF positions inside the switchstatus[1]
@@ -762,8 +762,8 @@ pidp8i_flow_t handle_flow_control_switches (uint16* pM, uint16 memcapacity,
     // Check for DEP switch press...
     static int swDep = 0;
     if (((switchstatus[2] & SS2_DEP) == 0) && (swDep == 0) && (cpuRun == 0)) {
-        uint16 sSR = (~switchstatus[0]) & 07777; // bit flip justified above
-        uint32 effaddr;
+        uint16_t sSR = (~switchstatus[0]) & 07777; // bit flip justified above
+        uint32_t effaddr;
         *pPC = *pPC & 07777;  // sometimes high bits get set; squish 'em
         effaddr= *pPC | *pIF;
 
@@ -773,10 +773,10 @@ pidp8i_flow_t handle_flow_control_switches (uint16* pM, uint16 memcapacity,
 #endif
 
         if (effaddr < memcapacity) {
-            pM[effaddr] = sSR;      // if deposit is outside phys. memory 
-        }                           // don't write but otherwise proceed 
+            pM[effaddr] = sSR;      // if deposit is outside phys. memory
+        }                           // don't write but otherwise proceed
         *pMB = sSR;
-        *pMA = *pPC & 07777;        // MA trails PC 
+        *pMA = *pPC & 07777;        // MA trails PC
         *pPC = (*pPC + 1) & 07777;  // increment PC
         *pnext_Major_State = 1;     // DEP sets major state to Fetch
         swDep = 1;                  // make it single-shot
@@ -792,10 +792,10 @@ pidp8i_flow_t handle_flow_control_switches (uint16* pM, uint16 memcapacity,
     static int swExam = 0;
 
     if (((switchstatus[2] & SS2_EXAM) == 0) && (swExam == 0) && (cpuRun == 0)) {
-        uint32 effaddr;
+        uint32_t effaddr;
         *pPC = *pPC & 07777;  // sometimes high bits get set; squish 'em
         effaddr= *pPC | *pIF;
-        if (effaddr < memcapacity) { 
+        if (effaddr < memcapacity) {
             *pMB = pM[effaddr];
         } else {
             *pMB = 0;
@@ -918,7 +918,7 @@ else
 // we don't want to set L just because the next GPIO pin up past those
 // used for the SR happens to be set at the moment this is called.
 
-int32 get_switch_register (void)
+int32_t get_switch_register (void)
 {
     return ~switchstatus[0] & 07777;
 }
