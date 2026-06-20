@@ -385,11 +385,25 @@ cc-check-function-in-lib clock_gettime rt
 # PCRE2 is required by zimh's scp_pcre2.c regex support.
 # On Debian/Ubuntu: sudo apt-get install libpcre2-dev
 # On macOS: brew install pcre2
-msg-checking "Checking for libpcre2-8 via pkg-config..."
-if {[catch {exec pkg-config --exists libpcre2-8}]} {
-    user-error "Could not find PCRE2 (libpcre2-8). On Debian/Ubuntu: sudo apt-get install libpcre2-dev. On macOS: brew install pcre2"
+# Use pkg-config for flags if available (needed on macOS where Homebrew
+# installs to non-default paths).  On Linux, pkg-config is optional:
+# libpcre2-dev puts pcre2.h in /usr/include and the lib in the standard
+# search path, so the pkg-config cflags can safely be empty.
+# pcre2.h requires PCRE2_CODE_UNIT_WIDTH defined before inclusion, so we
+# add -DPCRE2_CODE_UNIT_WIDTH=8 only for the configure-time include check.
+set pcre2_cflags ""
+set pcre2_libs   "-lpcre2-8"
+catch {
+    set pcre2_cflags [exec pkg-config --cflags libpcre2-8]
+    set pcre2_libs   [exec pkg-config --libs   libpcre2-8]
 }
-msg-result "ok"
+cc-with [list -cflags "$pcre2_cflags -DPCRE2_CODE_UNIT_WIDTH=8"] {
+    if {![cc-check-includes pcre2.h]} {
+        user-error "Could not find PCRE2 (libpcre2-8). On Debian/Ubuntu: sudo apt-get install libpcre2-dev. On macOS: brew install pcre2"
+    }
+}
+define PCRE2_CFLAGS $pcre2_cflags
+define PCRE2_LIBS   $pcre2_libs
 
 # UUID generation API is required by zimh's sim_uuid.c.
 # On macOS the SDK provides it; no extra package needed.

@@ -58,10 +58,10 @@ SIM_CFLAGS := @CFLAGS@ @BUILDMODE@ \
 	-I @srcdir@/src/SIMH/runtime \
 	-I @srcdir@/src/SIMH/lib \
 	-I @srcdir@/src/SIMH/simulators/PDP8 \
-	$(shell pkg-config --cflags libpcre2-8 2>/dev/null) \
+	@PCRE2_CFLAGS@ \
 	$(BUILD_PIDP8I_CFLAGS)
 
-SIM_LFLAGS := $(shell pkg-config --libs libpcre2-8 2>/dev/null)
+SIM_LFLAGS := @PCRE2_LIBS@
 
 ifneq "@HAVE_UUID_GENERATE@" "0"
 SIM_CFLAGS += -DHAVE_UUID_GENERATE
