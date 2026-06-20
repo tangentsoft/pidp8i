@@ -53,6 +53,7 @@ SIM_CFLAGS := @CFLAGS@ @BUILDMODE@ \
 	-DSIM_BUILD_TOOL='autosetup+gmake' \
 	-D_GNU_SOURCE \
 	-U__STRICT_ANSI__ \
+	-I @builddir@/src \
 	-I @srcdir@/src/SIMH/core \
 	-I @srcdir@/src/SIMH/include \
 	-I @srcdir@/src/SIMH/runtime \
