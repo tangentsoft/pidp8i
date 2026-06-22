@@ -1,0 +1,21 @@
+{
+    "configurations": [
+        {
+            "name": "pidp8i",
+            "includePath": [
+                "${workspaceFolder}/src",
+                "${workspaceFolder}/src/SIMH/core",
+                "${workspaceFolder}/src/SIMH/include",
+                "${workspaceFolder}/src/SIMH/runtime",
+                "${workspaceFolder}/src/SIMH/lib",
+                "${workspaceFolder}/src/SIMH/simulators/PDP8",
+                "${workspaceFolder}/src/pidp8i",
+                "${workspaceFolder}/src/pinctrl"
+            ],
+            "defines": [],
+            "cStandard": "c99",
+            "intelliSenseMode": "gcc-arm"
+        }
+    ],
+    "version": 4
+}

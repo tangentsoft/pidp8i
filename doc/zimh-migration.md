@@ -338,6 +338,25 @@ scsi,serial,sock,tape,tape_testlib,tempfile,time,timer,tmxr,uuid,video}.c`
 - `sim_frontpanel.c`, `sim_BuildROMs.c`, `sim_slirp.c`, `pdp8_dpy.c`
 
 
+## For developers using VSCode
+
+VSCode's IntelliSense parses source files independently of the build
+system. It does not read `Makefile.in`, so it does not know about the
+`-I` paths in `SIM_CFLAGS`. Without those paths it cannot trace the
+include chain `pdp8_defs.h` → `sim_defs.h` → `c_attrs.h`, causing it
+to flag `FALLTHROUGH` (and potentially other symbols from `c_attrs.h`)
+as undefined even though the build succeeds.
+
+The fix is `.vscode/c_cpp_properties.json`, checked in at the repository
+root. It tells IntelliSense the same include directories that
+`Makefile.in` passes to the compiler. This file only needs updating if
+the `src/SIMH/` directory structure changes — which should be rare.
+
+If you add a new `src/SIMH/` subdirectory and see fresh IntelliSense
+errors, add the corresponding path to the `includePath` list in
+`.vscode/c_cpp_properties.json`.
+
+
 ## Open questions / future work
 
 1. **`pdp8_dpy.c`**: zimh added this to `simulators/PDP8/` but does not
