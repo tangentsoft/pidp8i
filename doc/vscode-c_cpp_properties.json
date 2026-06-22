@@ -1,0 +1,20 @@
+{
+    "configurations": [
+        {
+            "name": "integrate-zimh",
+            "includePath": [
+                "${workspaceFolder}/integrate-zimh/src",
+                "${workspaceFolder}/integrate-zimh/src/SIMH/core",
+                "${workspaceFolder}/integrate-zimh/src/SIMH/include",
+                "${workspaceFolder}/integrate-zimh/src/SIMH/runtime",
+                "${workspaceFolder}/integrate-zimh/src/SIMH/lib",
+                "${workspaceFolder}/integrate-zimh/src/SIMH/simulators/PDP8",
+                "${workspaceFolder}/integrate-zimh/src/pidp8i",
+                "${workspaceFolder}/integrate-zimh/src/pinctrl"
+            ],
+            "defines": [],
+            "cStandard": "c99"
+        }
+    ],
+    "version": 4
+}

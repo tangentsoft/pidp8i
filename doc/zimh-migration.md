@@ -347,14 +347,19 @@ include chain `pdp8_defs.h` → `sim_defs.h` → `c_attrs.h`, causing it
 to flag `FALLTHROUGH` (and potentially other symbols from `c_attrs.h`)
 as undefined even though the build succeeds.
 
-The fix is `.vscode/c_cpp_properties.json`, checked in at the repository
-root. It tells IntelliSense the same include directories that
-`Makefile.in` passes to the compiler. This file only needs updating if
-the `src/SIMH/` directory structure changes — which should be rare.
+A template config is provided at `doc/vscode-c_cpp_properties.json`.
+It lists the same include directories that `Makefile.in` passes to the
+compiler.  To install it, copy it into the `.vscode/` directory at
+your VSCode workspace root (the folder you opened in VSCode — typically
+the parent of the Fossil sibling checkouts):
 
-If you add a new `src/SIMH/` subdirectory and see fresh IntelliSense
-errors, add the corresponding path to the `includePath` list in
-`.vscode/c_cpp_properties.json`.
+    mkdir -p /path/to/workspace/.vscode
+    cp doc/vscode-c_cpp_properties.json /path/to/workspace/.vscode/c_cpp_properties.json
+
+The template assumes the checkout is named `integrate-zimh/` under the
+workspace root.  Adjust the `${workspaceFolder}/integrate-zimh/` prefix
+in each path if your layout differs.  The file only needs updating if
+the `src/SIMH/` directory structure changes — which should be rare.
 
 
 ## Open questions / future work
