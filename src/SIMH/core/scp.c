@@ -248,14 +248,6 @@
 #endif
 #endif
 
-#ifdef PIDP8I
-#include <sys/sysinfo.h>
-#include <pidp8i.h>
-int use_pidp8i_extensions = 1;
-extern int forceILS;
-extern int forceNLS;
-#endif
-
 /* search logical and boolean ops */
 
 #define SCH_OR          0                               /* search logicals */
@@ -2699,27 +2691,6 @@ for (i = 1; i < argc; i++) {                            /* loop thru args */
         }
     }                                                   /* end for */
 
-#ifdef PIDP8I
-if (strstr (argv[0], "pidp8i-sim") == 0) {
-    use_pidp8i_extensions = 0;
-} else {
-    forceNLS = (strstr (argv[0], "pidp8i-sim-nls") != 0);
-    forceILS = (strstr (argv[0], "pidp8i-sim-ils") != 0);
-
-    // handle case when neither forceXXX is set
-    if ( !forceNLS && !forceILS ) {
-        // get number of cores usable by this process
-        int cores = get_nprocs();
-        char * min_cores_env = getenv("PIDP8I_ILS_MIN_CORES");
-        char * force_nls_env = getenv("PIDP8I_FORCE_NLS");
-        int min_cores = (min_cores_env) ? atoi(min_cores_env) : 2;
-        int force_nls = (force_nls_env) ? atoi(force_nls_env) : 0;
-        forceNLS = ( cores < min_cores || force_nls_env != 0 );
-    }
-    if (start_pidp8i_gpio_thread (0) != 0) exit (EXIT_FAILURE);
-}
-#endif
-
 sim_quiet = sim_switches & SWMASK ('Q');                /* -q means quiet */
 sim_on_inherit = sim_switches & SWMASK ('O');           /* -o means inherit on state */
 
@@ -2888,10 +2859,6 @@ sim_cleanup_sock ();                                    /* cleanup sockets */
 fclose (stdnul);                                        /* close bit bucket file handle */
 free (targv);                                           /* release any argv copy that was made */
 
-#ifdef PIDP8I
-if (use_pidp8i_extensions) stop_pidp8i_gpio_thread ();
-#endif
-
 return sim_exit_status;
 }
 
@@ -2914,11 +2881,6 @@ while (stat != SCPE_EXIT) {                             /* in case exit */
         if (sim_on_actions[sim_do_depth][ON_SIGINT_ACTION])
             sim_brk_setact (sim_on_actions[sim_do_depth][ON_SIGINT_ACTION]);
         }
-#ifdef PIDP8I
-    if (sim_do_ocptr[sim_do_depth] = cptr = build_pidp8i_scp_cmd (cbuf, sizeof (cbuf)))
-        printf ("Running '%s'...\n", cptr);
-    else
-#endif
     sim_do_ocptr[sim_do_depth] = cptr = sim_brk_getact (cbuf, sizeof(cbuf)); /* get bkpt action */
     if (sim_do_ocptr[sim_do_depth]) {                   /* pending action? */
         if (sim_do_echo)

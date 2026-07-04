@@ -45,7 +45,7 @@ typedef enum {
     pft_exit            /* exit(ing) SIMH */
 } pidp8i_flow_t;
 
-extern char *build_pidp8i_scp_cmd (char* cbuf, size_t cbufsize);
+extern void pidp8i_install_vm_read (void);
 
 extern int32_t get_switch_register (void);
 extern size_t get_pidp8i_initial_max_skips (size_t updates_per_sec);

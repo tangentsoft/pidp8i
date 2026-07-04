@@ -34,17 +34,22 @@
 #include "pidp8i.h"
 
 #include <pdp8_defs.h>
+#include <scp.h>
 
 #include <assert.h>
-#include <dirent.h> // for USB stick searching
+#include <dirent.h>
 #include <errno.h>
 #include <string.h>
+#ifdef __linux__
+#include <sys/sysinfo.h>
+#endif
 
 
 //// MODULE GLOBALS ////////////////////////////////////////////////////
 
 extern int cpuRun, swSingInst, swSingStep;
 static int sing_step_single_shot = 0;
+static int pidp8i_panel_active = 0;
 
 //##########################################################################################################
 // handle_sing_step_special_cases() sets this to nonzero and returns a value breaking
@@ -117,7 +122,7 @@ static const char* get_this_executable_path ()
 // If insert_scp_cmd is nonzero, we return the corresponding SCP command
 // we want run to make the simulator do something else.
 
-char *build_pidp8i_scp_cmd (char *cbuf, size_t cbufsize)
+static char *build_pidp8i_scp_cmd (char *cbuf, size_t cbufsize)
 {
     if (insert_scp_cmd == CMD_NONE) {
         return 0;                               // nothing to do yet
@@ -138,13 +143,12 @@ char *build_pidp8i_scp_cmd (char *cbuf, size_t cbufsize)
             // get a device 77 conflict without this dance.
             const char* self_path = get_this_executable_path ();
             extern t_stat detach_all (int32_t start, bool shutdown);
-            extern int use_pidp8i_extensions;
             printf ("Relaunching %s with %s...\r\n", self_path, script_path);
             detach_all (0, true);
             printf ("All devices detached...\r\n");
-            if (use_pidp8i_extensions) {
+            if (pidp8i_panel_active) {
                 stop_pidp8i_gpio_thread ();
-                printf ("GPIO thread topped...\r\n");
+                printf ("GPIO thread stopped...\r\n");
             }
             execlp (self_path, self_path, script_path, NULL);
             return 0;
@@ -187,6 +191,66 @@ char *build_pidp8i_scp_cmd (char *cbuf, size_t cbufsize)
     // If we get here, we got a nonzero command value but didn't get
     // into the happy path above, so die.
     return strncpy (cbuf, "exit", cbufsize);
+}
+
+
+//// pidp8i_vm_read ////////////////////////////////////////////////////
+// sim_vm_read hook: if there is a panel-injected SCP command pending,
+// return it; otherwise delegate to normal keyboard input via read_line().
+// SCP has already printed the prompt before calling us.
+//
+// On the first call we also handle startup: binary-name detection,
+// ILS/NLS selection, and GPIO thread launch.  If the binary name does
+// not match "pidp8i-sim" we uninstall ourselves so SCP falls through
+// to read_line_p() on subsequent calls without overhead.
+
+static char *pidp8i_vm_read (char *ptr, int32_t size, FILE *stream)
+{
+    static int initialized = 0;
+    if (!initialized) {
+        initialized = 1;
+        const char *self = get_this_executable_path ();
+        if (self && strstr (self, "pidp8i-sim")) {
+            forceNLS = (strstr (self, "pidp8i-sim-nls") != NULL);
+            forceILS = (strstr (self, "pidp8i-sim-ils") != NULL);
+            if (!forceNLS && !forceILS) {
+#ifdef __linux__
+                int cores = get_nprocs ();
+                char *min_cores_env = getenv ("PIDP8I_ILS_MIN_CORES");
+                char *force_nls_env = getenv ("PIDP8I_FORCE_NLS");
+                int min_cores = min_cores_env ? atoi (min_cores_env) : 2;
+                forceNLS = (cores < min_cores || force_nls_env != NULL);
+#endif
+            }
+            if (start_pidp8i_gpio_thread (0) != 0) {
+                sim_vm_read = NULL;
+                return read_line (ptr, size, stream);
+            }
+            atexit (stop_pidp8i_gpio_thread);
+            pidp8i_panel_active = 1;
+        }
+        else {
+            sim_vm_read = NULL;
+            return read_line (ptr, size, stream);
+        }
+    }
+
+    char *cmd = build_pidp8i_scp_cmd (ptr, (size_t) size);
+    if (cmd)
+        printf ("Running '%s'...\n", cmd);
+    else
+        cmd = read_line (ptr, size, stream);
+    return cmd;
+}
+
+
+//// pidp8i_install_vm_read ////////////////////////////////////////////
+// Install the sim_vm_read hook.  Called once from cpu_reset() so the
+// hook is in place before the first SCP command prompt.
+
+void pidp8i_install_vm_read (void)
+{
+    sim_vm_read = pidp8i_vm_read;
 }
 
 

@@ -1534,6 +1534,9 @@ sim_clock_precalibrate_commands = pdp8_clock_precalibrate_commands;
 sim_vm_initial_ips = 10 * SIM_INITIAL_IPS;
 sim_brk_types = SWMASK ('E') | SWMASK('I');
 sim_brk_dflt = SWMASK ('E');
+#ifdef PIDP8I
+pidp8i_install_vm_read ();
+#endif
 return SCPE_OK;
 }
 
