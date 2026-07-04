@@ -716,7 +716,7 @@ make-template src/Makefile.in
 make-template src/cc8/Makefile.in
 make-template src/cc8/os8/Makefile.in
 make-template src/pidp8i/gpio-common.c.in
-make-template src/pidp8i/main.c.in
+make-template src/pidp8i/pdp8_pipanel.c.in
 make-template src/SIMH/Makefile.in
 make-template src/SIMH/simulators/PDP8/Makefile.in
 make-template tools/simh-bisect.in
