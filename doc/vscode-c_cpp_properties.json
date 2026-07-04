@@ -14,6 +14,21 @@
             ],
             "defines": [],
             "cStandard": "c99"
+        },
+        {
+            "name": "upstream-prep",
+            "includePath": [
+                "${workspaceFolder}/upstream-prep/src",
+                "${workspaceFolder}/upstream-prep/src/SIMH/core",
+                "${workspaceFolder}/upstream-prep/src/SIMH/include",
+                "${workspaceFolder}/upstream-prep/src/SIMH/runtime",
+                "${workspaceFolder}/upstream-prep/src/SIMH/lib",
+                "${workspaceFolder}/upstream-prep/src/SIMH/simulators/PDP8",
+                "${workspaceFolder}/upstream-prep/src/pidp8i",
+                "${workspaceFolder}/upstream-prep/src/pinctrl"
+            ],
+            "defines": [],
+            "cStandard": "c99"
         }
     ],
     "version": 4
