@@ -10,7 +10,8 @@
                 "${workspaceFolder}/integrate-zimh/src/SIMH/lib",
                 "${workspaceFolder}/integrate-zimh/src/SIMH/simulators/PDP8",
                 "${workspaceFolder}/integrate-zimh/src/pidp8i",
-                "${workspaceFolder}/integrate-zimh/src/pinctrl"
+                "${workspaceFolder}/integrate-zimh/src/pinctrl",
+                "/opt/homebrew/include"
             ],
             "defines": [],
             "cStandard": "c99"
