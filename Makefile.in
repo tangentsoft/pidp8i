@@ -229,7 +229,7 @@ GPIO_OBJS := \
 	obj/pinctrl/util.o \
 	obj/pidp8i/gpio-common.o
 PIDP8I_OBJS := \
-	obj/pidp8i/main.o
+	obj/pidp8i/pdp8_pipanel.o
 LED_OBJ := obj/pidp8i/gpio-@LED_DRIVER_MODULE@ls.o
 endif
 
