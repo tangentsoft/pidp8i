@@ -83,46 +83,85 @@ non-NULL it replaces the normal `read_line_p` call, allowing a simulator to
 inject synthetic commands from any source — including a physical front panel.
 This is the mechanism PIDP10 uses and the mechanism we should use.
 
-## Our Current scp.c Approach (and Its Problem)
+## The Old scp.c Approach (now replaced)
 
-Our current `scp.c` patches add four `#ifdef PIDP8I` sites:
+The `integrate-zimh` branch carried four `#ifdef PIDP8I` sites in `scp.c`:
 
-| Line | What it does |
+| Line | What it did |
 |------|-------------|
 | 251  | `#include <pidp8i.h>`, declare `use_pidp8i_extensions`, `forceILS`, `forceNLS` |
 | 2702 | Detect `pidp8i-sim` in `argv[0]`, choose ILS vs NLS, call `start_pidp8i_gpio_thread()` |
 | 2891 | Call `stop_pidp8i_gpio_thread()` at exit |
 | 2917 | Call `build_pidp8i_scp_cmd()` to inject panel switch commands **before** the `sim_vm_read` call at line 2929 |
 
-The line-2917 site is the problem: we reinvented `sim_vm_read` rather than
-using it.  Our injection runs before and independently of the proper hook,
-which we never install.  The thread start/stop calls (lines 2702, 2891) are
-also in `scp.c` rather than being managed by the panel module itself.
+The line-2917 site was the problem: we reinvented `sim_vm_read` rather than
+using it.  The thread start/stop calls were also in `scp.c` rather than
+being managed by the panel module itself.
 
-## The Refactor Path
+## The Refactor (implemented on branch upstream-prep)
 
-To align with the PIDP10 pattern and make our changes acceptable to either
-upstream:
+The `upstream-prep` branch implements the `sim_vm_read` approach.  Changes
+across four files:
 
-1. **Move `build_pidp8i_scp_cmd()` into `pdp8_pipanel.c`**, renamed as
-   `vm_read()` or similar, and install it via:
+- **`src/SIMH/core/scp.c`** — all four `#ifdef PIDP8I` blocks removed.
+  The file now has zero PIDP8I references, matching the PIDP10 pattern.
 
-   ```c
-   sim_vm_read = &vm_read;
-   ```
+- **`src/pidp8i/main.c.in`** — added `pidp8i_install_vm_read()` (does the
+  binary-name check, ILS/NLS detection, thread start, `atexit` registration,
+  and installs `sim_vm_read = pidp8i_vm_read`); added `pidp8i_vm_read()` (the
+  `sim_vm_read` hook: calls `build_pidp8i_scp_cmd()`, falls through to
+  `read_line()` if no panel command pending); made `build_pidp8i_scp_cmd()`
+  static; replaced `use_pidp8i_extensions` with `pidp8i_panel_active`.
 
-   Called from `pdp8_pipanel.c`'s init function — not from `scp.c`.
+- **`src/pidp8i/pidp8i.h`** — replaced `extern build_pidp8i_scp_cmd` with
+  `extern pidp8i_panel_active` and `extern pidp8i_install_vm_read`.
 
-2. **Move thread lifecycle into `pdp8_pipanel.c`** as well.  The panel init
-   function starts the GPIO thread; a cleanup function (registered via
-   `atexit()` or a `sim_vm_post` hook) stops it.  This is how PIDP10 manages
-   its panel thread.
+- **`src/pidp8i/gpio-common.h`** — added `extern int forceILS, forceNLS`
+  (previously ad-hoc `extern` declarations inside the scp.c PIDP8I block).
 
-3. **`scp.c` patch shrinks toward zero.** With both changes above, the only
-   remaining touch-point may be a `#include` or a call to the panel's init
-   function from `main()`.  If zimh or Open SIMH is willing to add a generic
-   `sim_vm_init` hook (analogous to `sim_vm_read`), even that can be
-   eliminated.
+- **`src/SIMH/simulators/PDP8/pdp8_cpu.c`** — added
+  `pidp8i_install_vm_read()` call in `cpu_reset()` under `#ifdef PIDP8I`.
+
+### Key design decision: startup in install, not in vm_read
+
+An early implementation used lazy initialization inside `pidp8i_vm_read()`
+itself.  This failed silently: `sim_vm_read` is only invoked when SCP reads
+from stdin interactively, but normal panel operation runs via a boot script,
+so SCP never returns to the stdin read loop while the simulation is running.
+The GPIO thread was never started and the lights never lit.
+
+The fix: `pidp8i_install_vm_read()` does all startup work (thread launch,
+`atexit` registration).  It is called from `cpu_reset()`, which runs during
+SIMH device initialization — before any boot script executes.  `sim_vm_read`
+is installed only if the binary name matches and the thread starts cleanly.
+
+### Known performance considerations
+
+- **GPIO thread startup timing**: In the old code the thread started from
+  `scp.c:main()` very early, giving it the full boot-script execution time
+  to map the GPIO peripheral and set `pidp8i_gpio_present = 1`.  It now
+  starts from `cpu_reset()`, which is still before the boot script runs but
+  the margin is narrower.  If the thread has not set `pidp8i_gpio_present`
+  by the time the first `sim_instr()` call evaluates
+  `const int pidp8i_gpio = pidp8i_panel_active && pidp8i_gpio_present`, that
+  execution slice proceeds with `pidp8i_gpio = 0` (no LED updates) until the
+  sim next halts and resumes.  In practice the boot script provides enough
+  slack, but a brief dim period at startup is theoretically possible.
+
+- **`sim_vm_read` overhead when halted**: `pidp8i_vm_read` is now called on
+  every interactive command read.  It calls `build_pidp8i_scp_cmd()` (which
+  returns immediately when `insert_scp_cmd == CMD_NONE`) then `read_line()`.
+  Overhead is one function call and one comparison per halted-state prompt —
+  negligible since the sim is waiting for human input anyway.
+
+- **CPU instruction loop**: unchanged.  `pidp8i_gpio` is still a `const int`
+  computed once per `sim_instr()` call; all LED/switch handling inside the
+  loop is identical to before.
+
+### Test status (as of 2026-07-04)
+
+- Non-Pi build: passes (guarded code still guarded).
+- Pi build: passes; simulator runs; hardware panel lights and switches work.
 
 ## Proposed File Layout for Upstream Submission
 
@@ -163,6 +202,14 @@ Changing from our current `-DPIDP8I` to `-DPIDP8I=1` is safe: existing
 
 ## Status
 
-As of 2026-07-04, none of this refactoring has been done.  The integrate-zimh
-branch carries the current `scp.c` patch approach.  This document records
-the strategy for a future upstream submission effort.
+As of 2026-07-04, the `scp.c` refactor is complete and tested on the
+`upstream-prep` branch.  The remaining work before an actual upstream
+submission:
+
+1. Create `pdp8ms_cpu.c` (the Major-State CPU as a separate named simulator)
+   and `pdp8_pipanel.c` (consolidated panel hardware module).
+2. Modify `cmake/generate.py` to add `option(PIDP8I ...)` and
+   `add_simulator(pdp8-ms ...)`.
+3. Optionally change `-DPIDP8I` → `-DPIDP8I=1` in `Makefile.in`.
+4. Benchmark GPIO thread startup timing to confirm no visible dim-startup
+   regression from the timing change described above.
