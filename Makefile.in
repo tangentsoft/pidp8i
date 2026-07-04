@@ -167,9 +167,15 @@ BUILDDIRS := \
 INSTDIRS := bin etc lib/pidp8i libexec \
 	share/boot share/include share/man/man1 share/media/os8 share/save
 
+ifeq (@BUILD_PIDP8I@, 1)
+PDP8_CPU_OBJ := obj/SIMH/simulators/PDP8/pdp8ms_cpu.o
+else
+PDP8_CPU_OBJ := obj/SIMH/simulators/PDP8/pdp8_cpu.o
+endif
+
 SIM_OBJS := \
 	obj/SIMH/simulators/PDP8/pdp8_clk.o \
-	obj/SIMH/simulators/PDP8/pdp8_cpu.o \
+	$(PDP8_CPU_OBJ) \
 	obj/SIMH/simulators/PDP8/pdp8_ct.o \
 	obj/SIMH/simulators/PDP8/pdp8_df.o \
 	obj/SIMH/simulators/PDP8/pdp8_dt.o \
