@@ -198,43 +198,10 @@ static char *build_pidp8i_scp_cmd (char *cbuf, size_t cbufsize)
 // sim_vm_read hook: if there is a panel-injected SCP command pending,
 // return it; otherwise delegate to normal keyboard input via read_line().
 // SCP has already printed the prompt before calling us.
-//
-// On the first call we also handle startup: binary-name detection,
-// ILS/NLS selection, and GPIO thread launch.  If the binary name does
-// not match "pidp8i-sim" we uninstall ourselves so SCP falls through
-// to read_line_p() on subsequent calls without overhead.
+// GPIO thread startup is handled by pidp8i_install_vm_read(), not here.
 
 static char *pidp8i_vm_read (char *ptr, int32_t size, FILE *stream)
 {
-    static int initialized = 0;
-    if (!initialized) {
-        initialized = 1;
-        const char *self = get_this_executable_path ();
-        if (self && strstr (self, "pidp8i-sim")) {
-            forceNLS = (strstr (self, "pidp8i-sim-nls") != NULL);
-            forceILS = (strstr (self, "pidp8i-sim-ils") != NULL);
-            if (!forceNLS && !forceILS) {
-#ifdef __linux__
-                int cores = get_nprocs ();
-                char *min_cores_env = getenv ("PIDP8I_ILS_MIN_CORES");
-                char *force_nls_env = getenv ("PIDP8I_FORCE_NLS");
-                int min_cores = min_cores_env ? atoi (min_cores_env) : 2;
-                forceNLS = (cores < min_cores || force_nls_env != NULL);
-#endif
-            }
-            if (start_pidp8i_gpio_thread (0) != 0) {
-                sim_vm_read = NULL;
-                return read_line (ptr, size, stream);
-            }
-            atexit (stop_pidp8i_gpio_thread);
-            pidp8i_panel_active = 1;
-        }
-        else {
-            sim_vm_read = NULL;
-            return read_line (ptr, size, stream);
-        }
-    }
-
     char *cmd = build_pidp8i_scp_cmd (ptr, (size_t) size);
     if (cmd)
         printf ("Running '%s'...\n", cmd);
@@ -245,11 +212,36 @@ static char *pidp8i_vm_read (char *ptr, int32_t size, FILE *stream)
 
 
 //// pidp8i_install_vm_read ////////////////////////////////////////////
-// Install the sim_vm_read hook.  Called once from cpu_reset() so the
-// hook is in place before the first SCP command prompt.
+// Start the GPIO thread and install the sim_vm_read hook.  Called once
+// from cpu_reset() so the thread is running before any boot script
+// executes — sim_vm_read would be called too late for scripts that run
+// the simulator directly without returning to the stdin command loop.
 
 void pidp8i_install_vm_read (void)
 {
+    static int done = 0;
+    if (done) return;
+    done = 1;
+
+    const char *self = get_this_executable_path ();
+    if (!self || !strstr (self, "pidp8i-sim"))
+        return;
+
+    forceNLS = (strstr (self, "pidp8i-sim-nls") != NULL);
+    forceILS = (strstr (self, "pidp8i-sim-ils") != NULL);
+    if (!forceNLS && !forceILS) {
+#ifdef __linux__
+        int cores = get_nprocs ();
+        char *min_cores_env = getenv ("PIDP8I_ILS_MIN_CORES");
+        char *force_nls_env = getenv ("PIDP8I_FORCE_NLS");
+        int min_cores = min_cores_env ? atoi (min_cores_env) : 2;
+        forceNLS = (cores < min_cores || force_nls_env != NULL);
+#endif
+    }
+    if (start_pidp8i_gpio_thread (0) != 0)
+        return;
+    atexit (stop_pidp8i_gpio_thread);
+    pidp8i_panel_active = 1;
     sim_vm_read = pidp8i_vm_read;
 }
 
