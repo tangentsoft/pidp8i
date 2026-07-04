@@ -49,7 +49,7 @@
 
 extern int cpuRun, swSingInst, swSingStep;
 static int sing_step_single_shot = 0;
-static int pidp8i_panel_active = 0;
+int pidp8i_panel_active = 0;
 
 //##########################################################################################################
 // handle_sing_step_special_cases() sets this to nonzero and returns a value breaking

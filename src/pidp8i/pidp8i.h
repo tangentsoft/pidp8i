@@ -45,6 +45,7 @@ typedef enum {
     pft_exit            /* exit(ing) SIMH */
 } pidp8i_flow_t;
 
+extern int pidp8i_panel_active;
 extern void pidp8i_install_vm_read (void);
 
 extern int32_t get_switch_register (void);

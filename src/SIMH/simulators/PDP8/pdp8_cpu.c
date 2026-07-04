@@ -450,8 +450,7 @@ skip_count = dither = cycle_count = 0;
 // This flag can also be disabled if the GPIO thread is started but it
 // fails to attach the resources it needs.  No point doing any of the
 // work to feed the GPIO thread if it failed to start.
-extern int use_pidp8i_extensions;
-const int pidp8i_gpio = use_pidp8i_extensions && pidp8i_gpio_present;
+const int pidp8i_gpio = pidp8i_panel_active && pidp8i_gpio_present;
 extern int resumeFromInstructionLoopExit, cpuRun, swSingStep, swSingInst;
 #endif
 /* ---PiDP end---------------------------------------------------------------------------------------------- */
