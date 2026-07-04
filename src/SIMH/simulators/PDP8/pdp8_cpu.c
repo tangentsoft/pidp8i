@@ -414,7 +414,7 @@ reason = 0;
 // IB is 0 not 2 so it is interpreted as a JMS to 00060 instead of the necessary
 // JMS to 20060. Having this test forces IB to be set to IF the first time through
 // so it's no longer "uninitialized" with respect to the simulated execution. See
-// the TBD FIX in the code for the Start switch in main.c.in. When that is fixed,
+// the TBD FIX in the code for the Start switch in pdp8_pipanel.c.in. When that is fixed,
 // this can be removed.
 if (IB = -1)
     IB = IF;

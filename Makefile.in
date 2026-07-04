@@ -303,7 +303,7 @@ OS8RUN_INFILES = \
 	@srcdir@/media/os8/init.tx.in \
 	@srcdir@/media/os8/3finit.tx.in \
 	@srcdir@/media/os8/ock-init.tx.in \
-	@srcdir@/src/pidp8i/main.c.in \
+	@srcdir@/src/pidp8i/pdp8_pipanel.c.in \
 	$(PIDP8I_DIN)
 PRECIOUS_INFILES = \
 	@srcdir@/Makefile.in \
